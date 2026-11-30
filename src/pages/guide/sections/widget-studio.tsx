@@ -427,7 +427,7 @@ const Body = () => (
     <H3 id="schedule-buttons">Schedule buttons</H3>
     <P>
       Ask for &ldquo;a button that emails this every Monday&rdquo; and the widget gets one that opens the app&rsquo;s <UI>Schedule</UI> dialog with
-      its query, a subject and a timetable filled in. The person scheduling chooses when it runs and who gets it, and presses{' '}
+      its query, a subject and a timetable filled in. The person scheduling chooses when it runs, and it is emailed only to them; they press{' '}
       <UI>Save schedule</UI>; the widget can&rsquo;t create a schedule by itself. On an executable widget it can offer to run the statement on a
       timetable instead. Until scheduling and email are set up the button is greyed out with the reason. In the studio&rsquo;s preview, pressing
       it describes the dialog instead. See <GuideLink to="schedules">Scheduled reports</GuideLink>.

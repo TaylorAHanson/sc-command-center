@@ -96,6 +96,7 @@ export interface ScheduleRequest {
     kind?: ScheduleKind;
     sendWhen?: SendWhen;
     attachCsv?: boolean;
+    /** Ignored: a scheduled email goes only to the person who schedules it. Older widgets pass it. */
     recipients?: string | string[];
     recurrence?: Partial<Recurrence>;
 }
@@ -296,26 +297,6 @@ export const withFrequency = (r: Recurrence, freq: Frequency): Recurrence => {
 
 // ------------------------------------------------------------ the request
 
-/** Addresses from text or a list: split on commas, semicolons and spaces, blanks dropped, repeats (any case) once. */
-export const parseRecipients = (value: unknown): string[] => {
-    const parts = (Array.isArray(value) ? value : [value])
-        .filter((v): v is string => typeof v === 'string')
-        .flatMap(v => v.split(/[\s,;]+/));
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const part of parts) {
-        const address = part.trim();
-        const key = address.toLowerCase();
-        if (!address || seen.has(key)) continue;
-        seen.add(key);
-        out.push(address);
-    }
-    return out;
-};
-
-/** Only a hint for the person typing: the server decides what it will send to. */
-export const looksLikeEmail = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-
 export interface NormalizedScheduleRequest {
     name: string;
     subject: string;
@@ -326,8 +307,6 @@ export interface NormalizedScheduleRequest {
     statementRefused: boolean;
     sendWhen: SendWhen;
     attachCsv: boolean;
-    /** Null when the widget named nobody, so the dialog starts with the person themselves. */
-    recipients: string[] | null;
     recurrence: Recurrence;
 }
 
@@ -345,7 +324,6 @@ export const normalizeScheduleRequest = (
     const r = (request && typeof request === 'object' ? request : {}) as Record<string, unknown>;
     const asked = KINDS.includes(r.kind as ScheduleKind) ? r.kind as ScheduleKind : 'email_report';
     const kind: ScheduleKind = asked === 'run_statement' && !executable ? 'email_report' : asked;
-    const recipients = r.recipients === undefined || r.recipients === null ? null : parseRecipients(r.recipients);
     return {
         name: text(r.name, MAX_NAME_LENGTH),
         subject: text(r.subject, 200),
@@ -355,16 +333,23 @@ export const normalizeScheduleRequest = (
         statementRefused: asked !== kind,
         sendWhen: (SEND_WHEN_IDS.includes(r.sendWhen as string) ? r.sendWhen : 'always') as SendWhen,
         attachCsv: r.attachCsv === true,
-        recipients,
         recurrence: normalizeRecurrence(r.recurrence, tz),
     };
 };
+
+/**
+ * Why there is no To field. A scheduled run reads as its owner, so its rows are what
+ * Unity Catalog lets them see; emailed on to others, they would reach people it never
+ * approved, every run, unreviewed. The server enforces it (`schedule_store.owner_recipients`).
+ */
+export const ONLY_OWNER_NOTE = 'A scheduled email goes only to you, the person who sets it up. To send results to someone else, email them from the widget instead.';
+export const NO_ADDRESS = 'Your account has no email address, so there’s nowhere to send a scheduled email.';
 
 /** A sentence saying what stops the form saving, or null. The server checks everything again. */
 export const formProblem = (form: ScheduleForm, sql: string): string | null => {
     if (!form.name.trim()) return 'Give the schedule a name.';
     if (!sql.trim()) return 'There’s no query to run: the widget didn’t pass one.';
-    if (form.kind === 'email_report' && !form.recipients.length) return 'Add at least one recipient.';
+    if (form.kind === 'email_report' && !form.recipients.length) return NO_ADDRESS;
     return recurrenceProblem(form.recurrence);
 };
 

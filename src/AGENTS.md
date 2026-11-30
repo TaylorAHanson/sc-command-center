@@ -732,7 +732,9 @@ lie everywhere except where it was built. `npm run dev` assumes `local`.
   (`hooks/useWidgetSchedule.ts`): a call opens `WidgetScheduleDialog` in
   `components/ScheduleDialog.tsx`, which captures the view, the widget and the
   current link (link state included) when it opens, and saves through the
-  widget's `executeAction` before `POST /api/schedules`. Next-run times, DST and
+  widget's `executeAction` before `POST /api/schedules`. It has no To field: a
+  schedule emails only the person scheduling (the server refuses anyone else; see
+  `server/AGENTS.md` → *Scheduler*), so a widget's `recipients` is ignored. Next-run times, DST and
   month ends are the server's: the browser only shows `next_run_at`, never
   computes one. A connect leaves with `window.location.assign` to
   `/api/oauth/connect?return_to=…`; `main.tsx` takes the `oauth` / `oauth_error`
@@ -980,7 +982,7 @@ or later and nothing to install:
 
 ```
 node --experimental-strip-types tests/link_state.test.ts      # 17 passed
-node --experimental-strip-types tests/schedules.test.ts       # 26 passed
+node --experimental-strip-types tests/schedules.test.ts       # 25 passed
 node --experimental-strip-types tests/discover_route.test.ts  # 6 passed
 node --experimental-strip-types tests/discover_page.test.ts   # 20 passed
 node --experimental-strip-types tests/working_set.test.ts     # 25 passed

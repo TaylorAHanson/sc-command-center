@@ -372,11 +372,11 @@ onClick={async () => {
 ### Scheduling a report (`props.app.schedule`)
 
 Use this when the user asks for a widget whose results go out on a timetable
-("email me this every Monday", "send the team this report daily", "a Schedule
-button"). It opens the app's own Schedule dialog filled in; the person chooses
-when it runs and who gets it, and presses Save. The widget never creates a
-schedule itself. Each run executes the query again later, as the person who
-scheduled it and with their access to data, and emails the results.
+("email me this every Monday", "a weekly report", "a Schedule button"). It opens
+the app's own Schedule dialog filled in; the person chooses when it runs and
+presses Save. The widget never creates a schedule itself. Each run executes the
+query again later, as the person who scheduled it and with their access to data,
+and emails the results **to that person only**.
 
 ```ts
 props.app?.schedule({
@@ -386,13 +386,17 @@ props.app?.schedule({
   message: 'Open orders for **West**.',     // Markdown, as in sendEmail
   sendWhen: 'has_rows',                     // 'always' (default) | 'has_rows' | 'no_rows'
   attachCsv: true,                          // attach the results as a CSV
-  recipients: ['me@example.com'],           // optional; defaults to the person scheduling
   recurrence: { freq: 'weekly', days: [1], time: '08:00' }, // optional; defaults to every day at 08:00
 })  // → Promise<{ scheduled: boolean, id?: string, status?: string }>
 props.app?.scheduleAvailable  // false until scheduling is set up in this app
 props.app?.emailAvailable     // a scheduled report is emailed, so it needs this too
 ```
 
+- **A schedule emails only the person who sets it up.** There is no
+  `recipients`; don't ask for one or label the button as sending to a team. If
+  the user wants others to get the results, give them a Send button
+  (`props.app.sendEmail`), which sends once after the person checks it, and say
+  that a scheduled report goes only to whoever schedules it.
 - **Offer it only when asked**, or when the user wants something recurring
   ("every morning", "weekly"), and only on a widget that shows the result of one
   SQL statement. Don't add a Schedule button to every widget.

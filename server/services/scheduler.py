@@ -28,6 +28,10 @@ mid-run leaves a lease that simply expires: that run is lost, never repeated.
 Delivery is at most once, which for email and for statements that change data is
 the right side to err on.
 
+**Who it emails.** Only the owner (`schedule_store.delivered_to`), whatever an
+older row's `recipients` says: a run's rows are what Unity Catalog lets the owner
+see, and sending them on would reach people it never approved.
+
 **Outcomes.** A run that needs the owner to reconnect isn't a failure: the
 schedule waits as `needs_reconnect` until they do. A vault or warehouse
 configuration problem fails the run without counting against the schedule.
@@ -326,7 +330,7 @@ def run_report(row: Dict[str, Any], w: Any, run_id: str) -> Outcome:
     if (send_when == "has_rows" and total == 0) or (send_when == "no_rows" and total > 0):
         return Outcome("skipped", rows=total)
     result = email_service.send_email(
-        row["owner"], row.get("owner_email") or row["owner"], list(row.get("recipients") or []),
+        row["owner"], row.get("owner_email") or row["owner"], schedule_store.delivered_to(row),
         row.get("subject") or row.get("name"), row.get("message") or "",
         table={"columns": columns, "rows": rows} if columns else None,
         attach_csv=bool(row.get("attach_csv")), view_name=row.get("view_name"), view_link=row.get("view_link"),
@@ -384,10 +388,10 @@ def _affected(columns: List[str], rows: List[list], total: int) -> int:
 
 
 def _note(row: Dict[str, Any], run_id: str, outcome: Outcome, at: datetime) -> Outcome:
-    """Tell an action's recipients how it went, when it has any and email works."""
+    """Tell the owner how an action went, when they asked to be told and email works."""
     from services import email_service
 
-    recipients = list(row.get("recipients") or [])
+    recipients = schedule_store.delivered_to(row)
     if not recipients or not _email_available():
         return outcome
     name = row.get("name") or "A scheduled action"
@@ -404,7 +408,7 @@ def _note(row: Dict[str, Any], run_id: str, outcome: Outcome, at: datetime) -> O
     if result.get("ok"):
         return outcome._replace(emailed=True)
     if outcome.status == "ok":
-        return outcome._replace(error=_short(f"It ran, but the note to its recipients wasn't sent: "
+        return outcome._replace(error=_short(f"It ran, but the note about it wasn't sent: "
                                              f"{result.get('error') or email_service.UNAVAILABLE}"))
     return outcome
 

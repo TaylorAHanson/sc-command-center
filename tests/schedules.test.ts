@@ -13,14 +13,13 @@ import {
   expiresIn,
   expiresWithin,
   formProblem,
+  NO_ADDRESS,
   listJoin,
-  looksLikeEmail,
   normalizeRecurrence,
   normalizeScheduleRequest,
   oauthErrorMessage,
   OAUTH_ERRORS,
   ordinal,
-  parseRecipients,
   parseUtc,
   patchPayload,
   readOAuthOutcome,
@@ -139,14 +138,6 @@ test('changing frequency keeps the time and zone and restarts the days', () => {
 
 // ------------------------------------------------------------ the request
 
-test('recipients split on commas, semicolons and spaces, repeats once', () => {
-  assert.deepEqual(parseRecipients('a@x.com, b@x.com;c@x.com  A@X.com'), ['a@x.com', 'b@x.com', 'c@x.com']);
-  assert.deepEqual(parseRecipients(['a@x.com', ' ', 7, 'b@x.com']), ['a@x.com', 'b@x.com']);
-  assert.deepEqual(parseRecipients(undefined), []);
-  assert.equal(looksLikeEmail('a@x.com'), true);
-  assert.equal(looksLikeEmail('team'), false);
-});
-
 test('a widget\'s request becomes what the dialog shows', () => {
   const n = normalizeScheduleRequest({
     name: '  West orders ', sql: ' SELECT 1 ', sendWhen: 'no_rows', attachCsv: true,
@@ -158,13 +149,13 @@ test('a widget\'s request becomes what the dialog shows', () => {
   assert.equal(n.statementRefused, false);
   assert.equal(n.sendWhen, 'no_rows');
   assert.equal(n.attachCsv, true);
-  assert.deepEqual(n.recipients, ['a@x.com', 'b@x.com']);
+  // A widget can't choose who a schedule emails: it goes only to the person scheduling.
+  assert.equal('recipients' in n, false);
   assert.deepEqual(n.recurrence, r('hourly', [], '00:30'));
 });
 
-test('a request that names nobody starts with the person themselves; defaults are safe', () => {
+test('a request\'s defaults are safe', () => {
   const n = normalizeScheduleRequest({ sql: 'SELECT 1', sendWhen: 'sometimes', attachCsv: 'yes' }, { tz: LA, executable: true });
-  assert.equal(n.recipients, null);
   assert.equal(n.sendWhen, 'always');
   assert.equal(n.attachCsv, false);
   assert.equal(n.kind, 'email_report');
@@ -185,7 +176,7 @@ test('the form says what stops it saving', () => {
   assert.equal(formProblem(form(), 'SELECT 1'), null);
   assert.equal(formProblem(form({ name: '  ' }), 'SELECT 1'), 'Give the schedule a name.');
   assert.match(formProblem(form(), '  ') || '', /no query/);
-  assert.equal(formProblem(form({ recipients: [] }), 'SELECT 1'), 'Add at least one recipient.');
+  assert.equal(formProblem(form({ recipients: [] }), 'SELECT 1'), NO_ADDRESS);
   assert.equal(formProblem(form({ kind: 'run_statement', recipients: [] }), 'SELECT 1'), null);
   assert.equal(formProblem(form({ recurrence: r('weekly', []) }), 'SELECT 1'), 'Choose at least one day of the week.');
 });

@@ -197,7 +197,6 @@ const ScheduleRow: React.FC<{
     onToggleRuns: () => void;
 }> = ({ schedule: s, showOwner, busy, notice, expanded, runs, onAction, onEdit, onToggleRuns }) => {
     const report = s.kind === 'email_report';
-    const recipients = s.recipients?.length ?? 0;
     const link = ownLink(s.view_link);
     const last = s.last_run;
     const lastAt = last?.finished_at || last?.started_at || null;
@@ -224,7 +223,7 @@ const ScheduleRow: React.FC<{
                     </div>
                     <p className="text-xs text-gray-600">
                         {KIND_LABELS[s.kind]} · {describeRecurrence(s.recurrence)}
-                        {report ? ` · ${recipients} ${recipients === 1 ? 'recipient' : 'recipients'}` : ''}
+                        {report ? ` · emailed to ${showOwner ? 'its owner' : 'you'}` : ''}
                     </p>
                     <p className="text-xs text-gray-600">
                         {showOwner && <>Owner <span className="font-medium text-gray-800">{s.owner}</span> · </>}

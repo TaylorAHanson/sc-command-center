@@ -92,12 +92,57 @@ def _recipients(value: Any) -> Tuple[Optional[List[str]], Optional[str]]:
     return good, None
 
 
+# A schedule emails its owner and nobody else. A run reads as its owner, so its rows
+# are what Unity Catalog lets *them* see; sent on to other people, those rows would
+# reach someone UC never approved (past their row filters and column masks), on
+# every run, with nobody reviewing what goes out, and revoking that person's access
+# wouldn't stop it. A one-off Send is different: the person sees exactly what goes
+# and chooses to share it once.
+ONLY_OWNER = ("A scheduled email goes only to you, the person who set it up. "
+              "To send results to someone else, email them from the widget instead.")
+NO_ADDRESS = "Your account has no email address, so there's nowhere to send a scheduled email."
+
+
+def owner_recipients(kind: str, asked: Sequence[str], owner_email: Any) -> Tuple[List[str], Optional[str]]:
+    """(the recipients to store, None) or ([], a sentence), for a create or an edit.
+
+    `asked` is what the request named, already parsed. A report always goes to the
+    owner, so naming nobody is fine; an action emails the owner only if it asked to.
+    Anyone else is refused rather than dropped, so nobody believes a colleague is
+    getting a report that will never reach them.
+    """
+    address = email_service.normalize_address(owner_email)
+    if any(r != address for r in asked):
+        return [], ONLY_OWNER
+    if kind != "email_report" and not asked:
+        return [], None
+    if not address:
+        return [], NO_ADDRESS
+    return [address], None
+
+
+def delivered_to(row: Dict[str, Any]) -> List[str]:
+    """Who a run of `row` emails: its owner, or nobody.
+
+    Decided here, from the owner's address, rather than read from `recipients`, so
+    a schedule saved before the owner-only rule (when it could name colleagues)
+    emails only its owner too. The stored list now says only whether an action
+    wants its note.
+    """
+    address = (email_service.normalize_address(row.get("owner_email"))
+               or email_service.normalize_address(row.get("owner")))
+    if not address or (row.get("kind") != "email_report" and not row.get("recipients")):
+        return []
+    return [address]
+
+
 def clean_fields(body: Any, kind: str, *, partial: bool) -> Tuple[Dict[str, Any], Optional[str]]:
     """(fields, None) or ({}, a sentence). `partial` is PATCH: only what `body` names.
 
     Checks shapes, limits, the recurrence, and that a report's query reads only.
-    What needs settings or a database (the recipient policy, the per-person cap,
-    whether a widget is executable) is the caller's.
+    What needs the caller, settings or a database (that recipients are only the
+    owner, the domain policy, the per-person cap, whether a widget is executable)
+    is the route's.
     """
     if not isinstance(body, dict):
         return {}, "Send the schedule as a JSON object."
@@ -144,8 +189,7 @@ def clean_fields(body: Any, kind: str, *, partial: bool) -> Tuple[Dict[str, Any]
         recipients, problem = _recipients(body.get("recipients"))
         if problem:
             return {}, problem
-        if kind == "email_report" and not recipients:
-            return {}, "Add at least one recipient."
+        # Who they may be (only the owner) is `owner_recipients`, which needs the caller.
         out["recipients"] = recipients
 
     if wanted("subject"):
@@ -244,7 +288,7 @@ def to_api(row: Dict[str, Any], last_run: Optional[Dict[str, Any]] = None) -> Di
         "source_widget_id": row.get("source_widget_id"),
         "view_name": row.get("view_name"),
         "view_link": row.get("view_link"),
-        "recipients": list(row.get("recipients") or []),
+        "recipients": delivered_to(row),
         "subject": row.get("subject"),
         "message": row.get("message"),
         "send_when": row.get("send_when") or "always",

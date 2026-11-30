@@ -48,7 +48,7 @@ def schedule(**overrides):
         "id": "s-1", "owner": OWNER, "owner_email": OWNER, "owner_groups": ["analysts"], "kind": "email_report",
         "name": "Daily sales", "sql": "SELECT region, total FROM sales", "source_app_id": "app-1",
         "source_widget_instance": "inst-1", "source_widget_id": "w-1", "view_name": "Sales",
-        "view_link": "https://cc.example.com/#/app/sales", "recipients": ["bob@example.com"],
+        "view_link": "https://cc.example.com/#/app/sales", "recipients": [OWNER],
         "subject": "Sales today", "message": "Here you go.", "send_when": "always", "attach_csv": True,
         "recurrence": HOURLY, "next_run_at": NOW, "status": "active", "paused_reason": None,
         "failure_count": 0, "run_requested": False, "claimed_by": None, "claimed_until": None,
@@ -384,10 +384,21 @@ def test_a_report_runs_its_query_as_the_owner_and_emails_the_result():
     assert call["w"] == "owner-client" and call["sql"] == "SELECT region, total FROM sales"
     assert call["cap"] == scheduler.REPORT_MAX_ROWS and call["retryable"] is True
     (args, kwargs), = mail.calls
-    assert args[:5] == (OWNER, OWNER, ["bob@example.com"], "Sales today", "Here you go.")
+    assert args[:5] == (OWNER, OWNER, [OWNER], "Sales today", "Here you go.")
     assert kwargs["table"] == {"columns": ["region", "total"], "rows": [["west", "10"], ["east", "4"]]}
     assert kwargs["attach_csv"] is True and kwargs["source"] == "schedule" and kwargs["request_id"] == "run-7"
     assert kwargs["view_name"] == "Sales" and kwargs["view_link"] == "https://cc.example.com/#/app/sales"
+
+
+def test_a_schedule_saved_with_colleagues_emails_only_its_owner():
+    # Rows from before the owner-only rule could name anyone in the owner's domain.
+    colleagues = ["bob@example.com", "carol@example.com"]
+    with report_world() as (_statement, mail):
+        scheduler.run_report(schedule(recipients=colleagues, owner_email="Ana@Example.com"), "w", "run-1")
+    assert mail.calls[0][0][2] == [OWNER]
+    with action_world() as (_statement, mail, _order, _logged):
+        scheduler.run_action(action(recipients=colleagues), "w", "run-2", "schedule")
+    assert mail.calls[0][0][2] == [OWNER]
 
 
 def test_a_report_without_a_subject_uses_its_name():
@@ -535,32 +546,32 @@ def test_no_action_log_row_means_no_statement():
     assert statement.calls == []
 
 
-def test_an_actions_recipients_get_a_short_note():
+def test_an_action_that_asked_for_a_note_tells_its_owner():
     with action_world() as (_statement, mail, _order, _logged):
-        out = scheduler.run_action(action(recipients=["ops@example.com"]), "w", "run-1", "manual")
+        out = scheduler.run_action(action(recipients=[OWNER]), "w", "run-1", "manual")
     assert out.status == "ok" and out.emailed is True
     (args, kwargs), = mail.calls
-    assert args[2] == ["ops@example.com"] and args[3] == "Daily sales: done" and "changed 3 rows" in args[4]
+    assert args[2] == [OWNER] and args[3] == "Daily sales: done" and "changed 3 rows" in args[4]
     assert kwargs["source"] == "schedule" and kwargs["request_id"] == "run-1"
 
 
-def test_a_failed_action_tells_its_recipients_too():
+def test_a_failed_action_tells_its_owner_too():
     def broken(*_a, **_k):
         raise sql_query.SqlStatementError(status_code=400, detail="DELTA_CONCURRENT_APPEND")
 
     broken.calls = []
     with action_world(statement=broken) as (_statement, mail, _order, _logged):
-        out = scheduler.run_action(action(recipients=["ops@example.com"]), "w", "run-1", "schedule")
+        out = scheduler.run_action(action(recipients=[OWNER]), "w", "run-1", "schedule")
     assert out.status == "failed" and out.counts is True and out.emailed is True
     assert mail.calls[0][0][3] == "Daily sales: failed" and "DELTA_CONCURRENT_APPEND" in mail.calls[0][0][4]
 
 
 def test_a_note_that_isnt_sent_leaves_the_run_ok_and_says_so():
     with action_world(mail=Mail({"ok": False, "status": "refused", "error": "Daily limit."})) as (_s, _m, _o, _l):
-        out = scheduler.run_action(action(recipients=["ops@example.com"]), "w", "run-1", "schedule")
+        out = scheduler.run_action(action(recipients=[OWNER]), "w", "run-1", "schedule")
     assert out.status == "ok" and out.emailed is False and "wasn't sent: Daily limit." in out.error
     with action_world(caps=("scheduling",)) as (_s, mail, _o, _l):
-        out = scheduler.run_action(action(recipients=["ops@example.com"]), "w", "run-1", "schedule")
+        out = scheduler.run_action(action(recipients=[OWNER]), "w", "run-1", "schedule")
     assert out == scheduler.Outcome("ok", rows=3) and mail.calls == []
 
 

@@ -11,6 +11,8 @@ vault, capabilities and activity log are stubbed. Pinned here:
 - who may do what: owners, admins (who can't change what runs or who gets it),
   and everyone else, who gets 404;
 - creating always creates, as `needs_reconnect` without a connection;
+- a schedule emails only its owner: anyone else named is a 400, and an older
+  row that names colleagues reads as the owner alone;
 - the 400s (bad SQL, recurrence, recipients, the per-person cap) and 503s, each
   with `detail` as one sentence;
 - pause, resume, run now and runs;
@@ -50,7 +52,7 @@ NOT_CONNECTED = {"connected": False, "connected_at": None, "expires_at": None, "
 REPORT = {
     "kind": "email_report", "name": "Daily sales", "sql": "SELECT region, SUM(total) FROM sales GROUP BY region",
     "source_app_id": "app-1", "source_widget_instance": "inst-1", "source_widget_id": "w-1",
-    "view_name": "Sales", "view_link": f"{ORIGIN}/#/app/sales", "recipients": ["bob@example.com"],
+    "view_name": "Sales", "view_link": f"{ORIGIN}/#/app/sales",
     "subject": "Sales today", "message": "Here you go.", "send_when": "has_rows", "attach_csv": True,
     "recurrence": {"freq": "weekly", "days": [1, 3], "time": "09:00", "tz": "Europe/London"},
 }
@@ -216,7 +218,7 @@ def test_creating_a_report_returns_the_schedule_and_the_connection():
     s = body["schedule"]
     assert set(s) == SCHEDULE_KEYS
     assert s["owner"] == OWNER and s["kind"] == "email_report" and s["status"] == "active"
-    assert s["recipients"] == ["bob@example.com"] and s["send_when"] == "has_rows" and s["attach_csv"] is True
+    assert s["recipients"] == [OWNER] and s["send_when"] == "has_rows" and s["attach_csv"] is True
     assert s["recurrence"] == REPORT["recurrence"] and s["last_run"] is None
     assert s["paused_reason"] is None and s["failure_count"] == 0
     for key in ("next_run_at", "created_at", "updated_at"):
@@ -249,7 +251,7 @@ def test_listing_is_the_callers_own_newest_first():
         first = create(client).json()["schedule"]["id"]
         second = create(client, name="Weekly sales").json()["schedule"]["id"]
         identity["who"] = STRANGER
-        create(client, recipients=["bob@example.com"])
+        assert create(client, recipients=[STRANGER]).status_code == 200
         identity["who"] = ME
         world.store.add_run(first, 5, status="failed", error="boom", emailed=False)
         world.store.add_run(first, 1)
@@ -266,7 +268,7 @@ def test_everyones_schedules_are_for_admins():
     with signed_in() as (client, _world, identity):
         create(client)
         identity["who"] = STRANGER
-        create(client)
+        assert create(client, recipients=[STRANGER]).status_code == 200
         response = client.get("/api/schedules?all=true")
         assert response.status_code == 403 and "administrators" in sentence(response)
         identity.update(who=ADMIN, admin=True)
@@ -301,9 +303,8 @@ def test_each_bad_field_is_one_sentence():
         ({"name": "  "}, "name"),
         ({"sql": ""}, "query"),
         ({"sql": "SELECT 1 " + "x" * schedule_store.MAX_SQL_CHARS}, "too long"),
-        ({"recipients": []}, "recipient"),
         ({"recipients": ["not an address"]}, "Not an email address"),
-        ({"recipients": ["mallory@elsewhere.net"]}, "your own domain"),
+        ({"recipients": ["mallory@elsewhere.net"]}, "goes only to you"),
         ({"send_when": "sometimes"}, "Send when"),
         ({"attach_csv": "yes"}, "Attach CSV"),
         ({"recurrence": {"freq": "weekly", "time": "09:00"}}, "weekday"),
@@ -318,10 +319,41 @@ def test_each_bad_field_is_one_sentence():
     assert world.store.rows == {}
 
 
-def test_too_many_recipients_follows_the_email_setting():
-    with signed_in(rows={"email_max_recipients": "2"}) as (client, _world, _id):
-        response = create(client, recipients=["a@example.com", "b@example.com", "c@example.com"])
-    assert response.status_code == 400 and "At most 2 recipients" in sentence(response)
+def test_a_report_goes_only_to_its_owner():
+    with signed_in() as (client, world, _id):
+        for named in ([], [ME], [OWNER], ["ANA@example.com", OWNER], None):
+            body = {**REPORT, "recipients": named}
+            response = client.post("/api/schedules", json=body, headers={"Origin": ORIGIN})
+            assert response.status_code == 200, (named, response.text)
+            assert response.json()["schedule"]["recipients"] == [OWNER], named
+        count = len(world.store.rows)
+        for named in (["bob@example.com"], [ME, "bob@example.com"], ["ana@example.org"]):
+            response = create(client, recipients=named)
+            assert response.status_code == 400, named
+            assert sentence(response) == schedule_store.ONLY_OWNER
+        assert len(world.store.rows) == count
+
+
+def test_the_domain_policy_still_applies_to_the_owners_own_address():
+    with signed_in(rows={"email_allowed_domains": "partner.example.net"}) as (client, world, _id):
+        response = create(client)
+    assert response.status_code == 400 and "domains this app allows" in sentence(response)
+    assert world.store.rows == {}
+
+
+def test_an_owner_without_an_address_cant_schedule_a_report():
+    with signed_in(who="ana") as (client, world, _id):
+        response = create(client, recipients=[])
+    assert response.status_code == 400 and sentence(response) == schedule_store.NO_ADDRESS
+    assert world.store.rows == {}
+
+
+def test_a_schedule_saved_with_colleagues_emails_only_its_owner():
+    with signed_in() as (client, world, _id):
+        sid = create(client).json()["schedule"]["id"]
+        world.store.rows[sid]["recipients"] = ["bob@example.com", "carol@example.com"]
+        listed = client.get("/api/schedules").json()["schedules"][0]
+    assert listed["recipients"] == [OWNER]
 
 
 def test_the_per_person_cap_is_a_setting():
@@ -369,6 +401,10 @@ def test_an_action_needs_an_executable_widget_the_owner_can_use():
         response = create(client, ACTION)
         assert response.status_code == 200, response.text
         assert response.json()["schedule"]["recipients"] == []
+        noted = create(client, {**ACTION, "recipients": [ME]})
+        assert noted.status_code == 200 and noted.json()["schedule"]["recipients"] == [OWNER]
+        response = create(client, {**ACTION, "recipients": ["ops@example.com"]})
+        assert response.status_code == 400 and sentence(response) == schedule_store.ONLY_OWNER
         world.widget = ((400, scheduler.NOT_EXECUTABLE), "Approve orders")
         response = create(client, ACTION)
         assert response.status_code == 400 and "executable" in sentence(response)
@@ -412,18 +448,26 @@ def test_the_owner_edits_what_runs_and_the_timing_moves_next_run():
         s = create(client).json()["schedule"]
         response = client.patch(f"/api/schedules/{s['id']}", headers={"Origin": ORIGIN},
                                 json={"sql": "SELECT 1", "recurrence": {"freq": "hourly", "time": "00:15"},
-                                      "recipients": ["carol@example.com"], "status": "paused",
+                                      "recipients": [], "status": "paused",
                                       "failure_count": 99, "next_run_at": "2030-01-01T00:00:00+00:00"})
     assert response.status_code == 200, response.text
     out = response.json()
     assert set(out) == SCHEDULE_KEYS
-    assert out["sql"] == "SELECT 1" and out["recipients"] == ["carol@example.com"]
+    assert out["sql"] == "SELECT 1" and out["recipients"] == [OWNER]
     assert out["recurrence"] == {"freq": "hourly", "days": [], "time": "00:15", "tz": "UTC"}
     assert datetime.fromisoformat(out["next_run_at"]).minute == 15
     assert out["status"] == "active" and out["failure_count"] == 0
     assert out["updated_at"] > s["updated_at"]
     assert world.events[-1][1] == "schedule.update"
     assert world.events[-1][4] == {"kind": "email_report", "fields": "recipients,recurrence,sql", "count": 3}
+
+
+def test_an_edit_cant_add_anyone_else():
+    with signed_in() as (client, world, _id):
+        sid = create(client).json()["schedule"]["id"]
+        response = client.patch(f"/api/schedules/{sid}", json={"recipients": [OWNER, "carol@example.com"]})
+    assert response.status_code == 400 and sentence(response) == schedule_store.ONLY_OWNER
+    assert world.store.rows[sid]["recipients"] == [OWNER]
 
 
 def test_an_edit_keeps_a_report_read_only():

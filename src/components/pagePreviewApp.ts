@@ -92,7 +92,7 @@ export const usePreviewApp = () => {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
       const asked = normalizeScheduleRequest(request, { tz, executable: true });
       const what = asked.kind === 'run_statement' ? 'run its statement' : `email “${(asked.subject || asked.name || 'its results').slice(0, 120)}”`;
-      const who = asked.kind === 'email_report' && asked.recipients?.length ? ` to ${asked.recipients.join(', ').slice(0, 160)}` : '';
+      const who = asked.kind === 'email_report' ? ' to the person scheduling it (it can go to nobody else)' : '';
       const noQuery = asked.sql ? '' : ' The widget passed no `sql`, so the dialog would have nothing to schedule.';
       const when = describeRecurrence(asked.recurrence);
       say(`In a view this opens the Schedule dialog to ${what}${who}, ${when.charAt(0).toLowerCase()}${when.slice(1)}. The user adjusts it and presses Save.${noQuery}`);

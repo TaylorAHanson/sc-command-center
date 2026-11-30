@@ -39,7 +39,7 @@
 - **Emails can carry more.** Widget Studio builds emails with formatted layouts, several tables, chart pictures and text, CSV, JSON or image files.
 - **Agents can draft emails.** Turn on **Draft emails** in an agent's Settings in Agent Studio; you review its draft in the **Send** dialog and send it yourself.
 - **Email settings.** Admin Panel → Settings → **Email** sets the From address, which domains email may go to, and per-person limits. Email stays off until Amazon SES is set up.
-- **Schedule a report.** A widget's **Schedule** button emails its results hourly, daily, weekly or monthly to the people you choose; ask Widget Studio to add one.
+- **Schedule a report.** A widget's **Schedule** button emails its results to you hourly, daily, weekly or monthly; ask Widget Studio to add one.
 - **My schedules.** Resources → **My schedules** lists your schedules with their last and next runs: **Run now**, pause, edit, delete or see each one's history.
 - **Schedules look after themselves.** A banner and emails remind you before your connection ends, and a schedule that fails 3 runs in a row pauses and tells you.
 - **Set up scheduling.** Paste your OAuth app connection's client id under Admin Panel → Settings → **Scheduling**, which also sets limits; the User Guide shows how.
@@ -61,6 +61,7 @@
 - **Opens where you left off.** Opening the app without a link shows the view you opened last.
 - **Faster start with many views.** The app loads only the views you open, not every view shared with you.
 - **Copy, rename and delete from the ⋯ menu.** A view's ⋯ menu has **Make a copy**, **Rename…** and **Delete view…** (**Archive view…** once it's shared).
+- **Scheduled emails go only to you.** A schedule that named other people now emails just you; to share results, use a widget's **Send** dialog.
 - **Content archives widgets too.** Admin Panel → Content can archive and restore widgets as well as views, and marks what was archived for going unused.
 - **Reload once after the update.** A tab left open from before this release shows an empty sidebar until you reload it.
 

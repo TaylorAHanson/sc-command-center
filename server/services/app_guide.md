@@ -549,9 +549,12 @@ Nothing is saved until **Save schedule** is pressed, and saving is recorded in
   Hourly picks the minutes past the hour instead. **Time zone** starts as the
   browser's. A line underneath reads it back, e.g. "Every weekday at 08:00
   (America/Los_Angeles)".
-- **Recipients**: press Enter or type a comma after each address. It starts with
-  your own address unless the widget suggests others, and the Send dialog's
-  recipient limits apply.
+- **Sent to**: always your own address, and it can't be changed. A scheduled
+  email goes only to the person who set it up, because each run reads data with
+  that person's access; sending it on would give others data they may not be
+  allowed to see, every run, with nobody checking. To share results with someone
+  else, use the widget's Email button (the Send dialog), which sends once and
+  shows exactly what goes.
 - **Subject**, **Message** (Markdown), **Send** (Every time, Only when the query
   returns rows, Only when the query returns no rows) and **Attach the results as
   a CSV file**.
@@ -573,13 +576,13 @@ reconnecting renews it. If it fails because you signed in to Databricks as a
 different user, sign in as yourself and connect again.
 
 **My schedules.** **Resources → My schedules** in the sidebar (there once
-scheduling is set up) lists your schedules with what each does, how often, how
-many recipients, its status, and its last and next run. Each has **Run now**
+scheduling is set up) lists your schedules with what each does, how often, its
+status, and its last and next run. Each has **Run now**
 (one run outside the timetable, starting within about 30 seconds), **Pause** or
 **Resume**, **Edit** (the same dialog; the query and what it does can't change)
 and **Delete**. The arrow beside one shows its last 20 runs: when, how it started
 (On schedule, Run now, Missed run), the result (Succeeded, Skipped, Failed, Needs
-reconnect), rows, recipients emailed, and any error. The statuses are **Active**,
+reconnect), rows, whether it was emailed, and any error. The statuses are **Active**,
 **Paused**, **Paused after failures** (several runs in a row failed: fix the
 cause, then Resume) and **Needs reconnect** (waiting for you to connect again).
 The card at the top shows your connection: **Connected · expires in N days** with
@@ -1405,12 +1408,16 @@ to another app never copies connections, so people connect again there.
 ### How schedules run
 
 A schedule is one of two things. A **report** runs a read-only query and emails
-the result as a table, optionally with a CSV attached, to its recipients; a query
+the result as a table, optionally with a CSV attached, to its owner; a query
 that changes data is refused when the report is created and again before every
 run. An **action** runs the statement of an executable widget its owner can use,
-recorded in the action log like any confirmed action, and can email its
-recipients a short note saying how it went. Either way the run is its owner, with
-their own access to data, and recipients follow the same rules as the Send dialog.
+recorded in the action log like any confirmed action, and can email its owner a
+short note saying how it went. Either way the run is its owner, with their own
+access to data, and it emails only its owner: never anyone else, so a schedule
+can't become a standing feed of one person's data to people Unity Catalog hasn't
+given it to. Schedules saved before this rule that named colleagues now email
+only their owner. The administrators' allowed-domains setting still applies to
+the owner's own address.
 
 Timing is **hourly** (at a minute past each hour), **daily**, **weekly** on chosen
 weekdays, or **monthly** on chosen days, in the owner's time zone. A day past the

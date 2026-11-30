@@ -7,8 +7,8 @@ import { WidgetInstanceContext } from '../hooks/useLinkState';
 import { logAndCreate } from '../hooks/useWidgetSchedule';
 import {
     connectUrl, createPayload, currentReturnPath, describeRecurrence, expiresIn, expiresWithin, fetchConnection,
-    formatWhen, formProblem, FREQUENCIES, KIND_LABELS, looksLikeEmail, MAX_NAME_LENGTH, normalizeScheduleRequest,
-    parseRecipients, RECONNECT_REASONS, relativeTime, SCHEDULING_UNAVAILABLE, SEND_WHEN, WEEKDAYS, withFrequency,
+    formatWhen, formProblem, FREQUENCIES, KIND_LABELS, MAX_NAME_LENGTH, normalizeScheduleRequest,
+    ONLY_OWNER_NOTE, RECONNECT_REASONS, relativeTime, SCHEDULING_UNAVAILABLE, SEND_WHEN, WEEKDAYS, withFrequency,
     type ConnectionStatus, type Recurrence, type Result, type Schedule, type ScheduleForm, type ScheduleKind,
     type ScheduleOutcome, type ScheduleRequest, type ScheduleSource, type SendWhen,
 } from '../schedules';
@@ -192,74 +192,6 @@ const RecurrenceEditor: React.FC<{ value: Recurrence; onChange: (r: Recurrence) 
     );
 };
 
-const RecipientsField: React.FC<{
-    id: string;
-    value: string[];
-    onChange: (next: string[]) => void;
-    draft: string;
-    onDraft: (text: string) => void;
-    disabled: boolean;
-}> = ({ id, value, onChange, draft, onDraft, disabled }) => {
-    const commit = (text: string) => {
-        const added = parseRecipients(text);
-        if (added.length) onChange(parseRecipients([...value, ...added]));
-        onDraft('');
-    };
-    return (
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 rounded-lg border border-gray-300 px-2 py-1.5 focus-within:border-brand-blue focus-within:ring-1 focus-within:ring-brand-blue">
-            {value.map(address => (
-                <span
-                    key={address}
-                    className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${looksLikeEmail(address)
-                        ? 'bg-blue-50 text-blue-900'
-                        : 'bg-red-50 text-red-800'}`}
-                    title={looksLikeEmail(address) ? undefined : 'This doesn’t look like an email address.'}
-                >
-                    {address}
-                    <button
-                        type="button"
-                        disabled={disabled}
-                        aria-label={`Remove ${address}`}
-                        onClick={() => onChange(value.filter(a => a !== address))}
-                        className="rounded-full p-0.5 hover:bg-black/10"
-                    >
-                        <X size={11} />
-                    </button>
-                </span>
-            ))}
-            <input
-                id={id}
-                type="text"
-                value={draft}
-                disabled={disabled}
-                placeholder={value.length ? 'Add another' : 'name@example.com'}
-                onChange={e => {
-                    const text = e.target.value;
-                    if (/[\s,;]$/.test(text)) commit(text);
-                    else onDraft(text);
-                }}
-                onKeyDown={e => {
-                    if (e.key === 'Enter') {
-                        e.preventDefault();
-                        commit(draft);
-                    } else if (e.key === 'Backspace' && !draft && value.length) {
-                        onChange(value.slice(0, -1));
-                    }
-                }}
-                onBlur={() => commit(draft)}
-                onPaste={e => {
-                    const pasted = e.clipboardData.getData('text');
-                    if (/[\s,;]/.test(pasted)) {
-                        e.preventDefault();
-                        commit(draft + pasted);
-                    }
-                }}
-                className="min-w-[10rem] flex-1 border-0 bg-transparent p-1 text-sm text-gray-900 focus:outline-none focus:ring-0"
-            />
-        </div>
-    );
-};
-
 /** What the dialog says about running as the person, before they save. */
 const ConnectionNote: React.FC<{ state: Result<ConnectionStatus> | null }> = ({ state }) => {
     if (!state) {
@@ -302,8 +234,8 @@ const ConnectionNote: React.FC<{ state: Result<ConnectionStatus> | null }> = ({ 
 
 /**
  * The Schedule dialog: a new schedule from a widget's `props.app.schedule`, or
- * an existing one from My schedules. The person chooses when it runs and who
- * gets it; the query is the widget's and is shown, not edited. Saving a new one
+ * an existing one from My schedules. The person chooses when it runs; it is
+ * emailed only to them. The query is the widget's and is shown, not edited. Saving a new one
  * never waits for a connection: a schedule without one is created and waits,
  * and the dialog then offers Connect.
  */
@@ -316,13 +248,11 @@ export const ScheduleDialog: React.FC<ScheduleDialogProps> = ({
     const email = findCapability(capabilities, 'email');
     const devMode = scheduling?.mode === 'dev';
     const [form, setForm] = useState<ScheduleForm>(initial);
-    const [draft, setDraft] = useState('');
     const [phase, setPhase] = useState<Phase>({ kind: 'editing' });
     const [error, setError] = useState<string | null>(null);
     const [connection, setConnection] = useState<Result<ConnectionStatus> | null>(null);
     const titleId = useId();
     const nameId = useId();
-    const toId = useId();
     const subjectId = useId();
     const messageId = useId();
     const sendWhenId = useId();
@@ -337,16 +267,12 @@ export const ScheduleDialog: React.FC<ScheduleDialogProps> = ({
 
     const report = form.kind === 'email_report';
     const set = (patch: Partial<ScheduleForm>) => setForm(f => ({ ...f, ...patch }));
-    const withDraft = useMemo(
-        () => (draft.trim() ? { ...form, recipients: parseRecipients([...form.recipients, draft]) } : form),
-        [form, draft],
-    );
 
     const unavailable = !capabilities ? null
         : !scheduling?.available ? SCHEDULING_UNAVAILABLE
             : report && !email?.available ? EMAIL_UNAVAILABLE
                 : null;
-    const problem = formProblem(withDraft, sql);
+    const problem = formProblem(form, sql);
     const saving = phase.kind === 'saving';
     const canSave = phase.kind === 'editing' && !!capabilities && !unavailable && !problem;
 
@@ -360,9 +286,7 @@ export const ScheduleDialog: React.FC<ScheduleDialogProps> = ({
         if (!canSave) return;
         setError(null);
         setPhase({ kind: 'saving' });
-        setForm(withDraft);
-        setDraft('');
-        const result = await save(withDraft);
+        const result = await save(form);
         if (!result.ok) {
             setPhase({ kind: 'editing' });
             setError(result.error);
@@ -433,8 +357,8 @@ export const ScheduleDialog: React.FC<ScheduleDialogProps> = ({
                                 <p className="font-medium text-gray-900">Saved “{saved.schedule.name}”.</p>
                                 <p>
                                     {describeRecurrence(saved.schedule.recurrence)}
-                                    {saved.schedule.kind === 'email_report'
-                                        ? `, to ${saved.schedule.recipients?.length ?? 0} ${saved.schedule.recipients?.length === 1 ? 'recipient' : 'recipients'}.`
+                                    {saved.schedule.kind === 'email_report' && saved.schedule.recipients?.[0]
+                                        ? `, emailed to ${saved.schedule.recipients[0]}.`
                                         : '.'}
                                 </p>
                                 {!needsConnect && saved.schedule.next_run_at && (
@@ -516,16 +440,9 @@ export const ScheduleDialog: React.FC<ScheduleDialogProps> = ({
                         {report && (
                             <>
                                 <div>
-                                    <label htmlFor={toId} className={LABEL}>Recipients</label>
-                                    <RecipientsField
-                                        id={toId}
-                                        value={form.recipients}
-                                        onChange={recipients => set({ recipients })}
-                                        draft={draft}
-                                        onDraft={setDraft}
-                                        disabled={saving}
-                                    />
-                                    <p className="mt-0.5 text-xs text-gray-500">Press Enter or type a comma after each address. Who may be emailed is set by an administrator.</p>
+                                    <span className={LABEL}>Sent to</span>
+                                    <p className="mt-1 text-sm text-gray-900">{form.recipients[0] || 'No email address on this account'}</p>
+                                    <p className="mt-0.5 text-xs text-gray-500">{ONLY_OWNER_NOTE}</p>
                                 </div>
 
                                 <div>
@@ -685,7 +602,8 @@ export const WidgetScheduleDialog: React.FC<WidgetScheduleDialogProps> = ({ requ
         const initial: ScheduleForm = {
             name: asked.name || asked.subject || fallbackName,
             kind: asked.kind,
-            recipients: asked.recipients ?? (username.includes('@') ? [username] : []),
+            // Only the person scheduling, whatever the widget asked for: see ONLY_OWNER_NOTE.
+            recipients: username.includes('@') ? [username] : [],
             subject: asked.subject || asked.name || fallbackName,
             message: asked.message,
             sendWhen: asked.sendWhen,

@@ -7,7 +7,7 @@ const Body = () => (
   <>
     <Lead>
       A widget with a <UI>Schedule</UI> button can email its results on a timetable you choose: every weekday morning, the first of each month, or
-      every hour. Scheduled reports run as you, with your access to data, while you are away.
+      every hour. Scheduled reports run as you, with your access to data, while you are away, so they are emailed only to you.
     </Lead>
 
     <H2 id="schedule-a-report">Schedule a report</H2>
@@ -21,9 +21,10 @@ const Body = () => (
         zone, which starts as your browser&rsquo;s. The line underneath reads it back, such as &ldquo;Every weekday at 08:00
         (America/Los_Angeles)&rdquo;.
       </Step>
-      <Step title="Choose who gets it">
-        <UI>Recipients</UI> starts with your own address unless the widget suggests others. Press <UI>Enter</UI> or type a comma after each address.
-        The same limits as the <GuideLink to="widgets" anchor="email">Send dialog</GuideLink> apply.
+      <Step title="Check where it goes">
+        <UI>Sent to</UI> is your own address, and only yours. Each run reads data with your access, so sending it to others would give them
+        data they may not be allowed to see, every time, with nobody checking. To share results with someone, send them once from the widget
+        with the <GuideLink to="widgets" anchor="email">Send dialog</GuideLink>, which shows exactly what goes.
       </Step>
       <Step title="Write the email">
         Set the <UI>Subject</UI> and an optional <UI>Message</UI> (Markdown works). Under <UI>Send</UI>, choose <UI>Every time</UI>,{' '}
@@ -64,7 +65,7 @@ const Body = () => (
 
     <H2 id="my-schedules">My schedules</H2>
     <P>
-      <UI>Resources</UI> → <UI>My schedules</UI> in the sidebar lists your schedules: what each does, how often, how many recipients, its status,
+      <UI>Resources</UI> → <UI>My schedules</UI> in the sidebar lists your schedules: what each does, how often, its status,
       and its last and next run. For each one:
     </P>
     <List>
@@ -72,7 +73,7 @@ const Body = () => (
       <li><UI>Pause</UI> stops it until you press <UI>Resume</UI>.</li>
       <li><UI>Edit</UI> opens the same dialog. The query and what it does can&rsquo;t change.</li>
       <li><UI>Delete</UI> removes it, after asking.</li>
-      <li>The arrow beside it shows its last 20 runs: when, how it started, the result, rows, recipients emailed, and any error.</li>
+      <li>The arrow beside it shows its last 20 runs: when, how it started, the result, rows, whether it was emailed, and any error.</li>
     </List>
     <Table
       head={['Status', 'What it means']}

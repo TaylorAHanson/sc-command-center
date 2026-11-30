@@ -7,6 +7,9 @@ exists. An Administrator may rename someone else's schedule, change when it runs
 pause, resume, run or delete it, but not change what it runs or who it goes to:
 that would put words in the owner's mouth, under the owner's identity.
 
+A schedule emails its owner and nobody else (`schedule_store.owner_recipients`
+says why). A request that names anyone else is a 400, not quietly trimmed.
+
 Creating always succeeds once the request is valid: without a connection the
 schedule is made as `needs_reconnect`, and the response's `connection` (the
 `/api/oauth/status` body) tells the browser to offer Connect. It goes active by
@@ -82,14 +85,21 @@ def _connection(owner: str) -> Tuple[Dict[str, Any], bool]:
         raise HTTPException(status_code=503, detail=STATUS_UNREADABLE) from None
 
 
-def _check_recipients(recipients: Any, sender: str, required: bool) -> None:
-    """The same recipient policy a Send button applies, now rather than at the first run."""
-    if not recipients and not required:
-        return
-    cfg = email_service.current_settings()
-    check = email_service.check_recipients(recipients, sender, cfg.allowed_domains, cfg.max_recipients)
-    if check.problem:
-        raise HTTPException(status_code=400, detail=check.problem)
+def _owner_recipients(kind: str, asked: Any, who: access.Caller) -> list:
+    """The owner as the only recipient, checked now rather than at the first run.
+
+    The domain policy still applies to the owner's own address: an allow-list that
+    leaves out their domain would refuse every run, so it is said here.
+    """
+    recipients, problem = schedule_store.owner_recipients(kind, asked or [], who.username)
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
+    if recipients:
+        cfg = email_service.current_settings()
+        check = email_service.check_recipients(recipients, who.username, cfg.allowed_domains, cfg.max_recipients)
+        if check.problem:
+            raise HTTPException(status_code=400, detail=check.problem)
+    return recipients
 
 
 def _view_link(link: Any, request: Request) -> Optional[str]:
@@ -142,7 +152,7 @@ def create_schedule(request: Request, body: Dict[str, Any] = Body(...), w: Works
     fields, problem = schedule_store.clean_fields(body, kind, partial=False)
     if problem:
         raise HTTPException(status_code=400, detail=problem)
-    _check_recipients(fields["recipients"], who.username, required=kind == "email_report")
+    fields["recipients"] = _owner_recipients(kind, fields["recipients"], who)
     fields["view_link"] = _view_link(fields.get("view_link"), request)
     if kind == "run_statement":
         _check_widget(owner, who, fields["source_widget_id"])
@@ -180,8 +190,8 @@ def update_schedule(schedule_id: str, request: Request, body: Dict[str, Any] = B
                                                   partial=True)
     if problem:
         raise HTTPException(status_code=400, detail=problem)
-    if "recipients" in fields:
-        _check_recipients(fields["recipients"], who.username, required=kind == "email_report")
+    if "recipients" in fields:  # only an owner gets here with it: ADMIN_EDITABLE leaves it out
+        fields["recipients"] = _owner_recipients(kind, fields["recipients"], who)
     if "view_link" in fields:
         fields["view_link"] = _view_link(fields["view_link"], request)
     if kind == "run_statement" and ("source_widget_id" in fields or "sql" in fields):

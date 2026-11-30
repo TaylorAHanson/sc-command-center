@@ -1281,6 +1281,18 @@ returns and why. What to know before changing it:
   at most once: a worker that dies mid-run leaves a lease that expires, and that
   run is lost, never repeated. A real-Postgres check with four concurrent
   claimers found no schedule claimed twice.
+- **A schedule emails only its owner.** `schedule_store.owner_recipients`
+  refuses (400, `ONLY_OWNER`) any request naming someone else, rather than
+  trimming it; a report stores the owner's address even when it names nobody, and
+  an action stores it only if it asked for a note. Runs send to
+  `schedule_store.delivered_to(row)`, the owner's address worked out from
+  `owner_email`, never the stored list as such, so rows saved before this rule
+  (when colleagues in the owner's domain could be named) email only their owner
+  too, and `to_api` shows the same. Why: a run's rows are what Unity Catalog lets
+  the owner read, and a standing feed to others would reach people UC never
+  approved, past their row filters and masks, unreviewed, with no revoke that
+  reaches them. The domain allow-list still applies to the owner's own address.
+  Don't add a recipients setting without a per-recipient access answer.
 - **A report** re-checks that its SQL is read-only (`schedule_store.read_only_problem`),
   runs it through `routes/sql_query.execute_rows` (the same path as
   `/execute-raw`, reading at most 10,000 rows), applies `send_when` (a skipped
@@ -1312,8 +1324,9 @@ returns and why. What to know before changing it:
   gets 404. An Administrator who isn't the owner may PATCH only `name` and
   `recurrence` (403 otherwise; unchanged values are ignored, so the whole object
   can be sent back), because anything else would change what runs under someone
-  else's identity, or who receives it. Creating validates recipients with
-  `email_service.check_recipients` against the owner's address, keeps `view_link`
+  else's identity, or who receives it. Creating sets the owner as the only
+  recipient (see above), checks that address with
+  `email_service.check_recipients`, keeps `view_link`
   only on the request's own origin, checks the cap (`schedule_max_per_person`,
   default 25, counted under a per-owner advisory lock) and always creates, as
   `needs_reconnect` without a usable connection. `POST /{id}/run` only sets
@@ -2113,8 +2126,8 @@ PYTHONPATH=server .venv/bin/python tests/test_email_tool.py           # 13 passe
 PYTHONPATH=server .venv/bin/python tests/test_email_routes.py         # 12 passed
 PYTHONPATH=server .venv/bin/python tests/test_token_vault.py          # 48 passed
 PYTHONPATH=server .venv/bin/python tests/test_recurrence.py           # 26 passed
-PYTHONPATH=server .venv/bin/python tests/test_scheduler.py            # 56 passed
-PYTHONPATH=server .venv/bin/python tests/test_schedule_routes.py      # 31 passed
+PYTHONPATH=server .venv/bin/python tests/test_scheduler.py            # 57 passed
+PYTHONPATH=server .venv/bin/python tests/test_schedule_routes.py      # 35 passed
 PYTHONPATH=server .venv/bin/python tests/test_view_catalog.py         # 38 passed
 PYTHONPATH=server .venv/bin/python tests/test_view_signals.py         # 14 passed
 PYTHONPATH=server .venv/bin/python tests/test_discover_routes.py      # 9 passed
