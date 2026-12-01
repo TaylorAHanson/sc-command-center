@@ -264,7 +264,7 @@ const Body = () => (
     <Details summary="How links are written">
       <P>
         Links use names, not codes. A published view's link is its name, for example{' '}
-        <Code>#/app/supply-hub/inventory</Code> for the Inventory tab of the Supply Hub view. A second view with the
+        <Code>?view=supply-hub&amp;tab=inventory</Code> for the Inventory tab of the Supply Hub view. A second view with the
         same name gets <Code>supply-hub-2</Code>. If a view is renamed, it takes the new name when it is next published,
         and links to its old name keep working.
       </P>
@@ -275,8 +275,18 @@ const Body = () => (
         tab is first. Links from earlier releases still work.
       </P>
       <P>
-        What the view is set to sits before the <Code>#</Code>, as in{' '}
-        <Code>{'?v.region=West&w.3f2a91c0.sort=revenue'}</Code>. A setting still at its default is left out, and if
+        The view's name is in the link itself rather than after a <Code>#</Code>, so a link still opens the right view
+        when Databricks asks you to sign in first. Once a view is open, the address bar shows <Code>#/app/…</Code>;
+        to send someone a view, use <UI>Copy link</UI> rather than copying the address bar.
+      </P>
+      <P>
+        If a link can&rsquo;t open its view, you see why: <UI>This view isn&rsquo;t available to you</UI> when it
+        isn&rsquo;t shared with you or no longer exists (ask whoever sent the link to share it), or{' '}
+        <UI>This view couldn&rsquo;t be opened</UI> when it didn&rsquo;t load. Both have <UI>Try again</UI>.
+      </P>
+      <P>
+        What the view is set to follows the view&rsquo;s name in the link, as in{' '}
+        <Code>{'?view=sales&v.region=West&w.3f2a91c0.sort=revenue'}</Code>. A setting still at its default is left out, and if
         the settings would make a link longer than about 1,500 characters, the largest are left out of it. A link
         that carries settings opens with exactly those, not the filter choices you last left the view on; a filter
         option the view no longer offers falls back to its default.

@@ -749,6 +749,20 @@ lie everywhere except where it was built. `npm run dev` assumes `local`.
   child effects run before the provider's, so an emitter on the new app would
   seed into the old app's values and then be wiped. A link can set a variable
   before any widget mounts, which is one more reason to seed only when unset.
+- **A link someone is sent names its view in the query (`linkedPlace.ts`).**
+  `appLink` writes `?view=<app>&tab=<tab>[&widget=<id>]`, not `#/app/...`, and
+  `main.tsx` calls `liftLinkedPlace` to move it into the hash before anything
+  reads the address, so the rest of the app only ever routes on the hash. The
+  reason is the Databricks sign-in: the browser never sends the fragment, so a
+  link opened by someone who must sign in first (first visit, the consent screen,
+  an expired session) came back as a bare `/` and opened their last view, then
+  worked on the second click. Anything that hands a view's address to a person
+  (Copy link, emails, schedules, the share dialog) goes through `appLink` or
+  `withLinkedPlace`; in-app navigation keeps assigning the hash.
+- **A link that opens nothing says so.** When `openRoute` can't read the view
+  (404/403, or any other failure), the store holds `unopenedView` and Layout
+  shows `UnopenedViewNotice` with **Try again** in place of the Welcome panel,
+  which is what a failed link used to look like.
 - **What a view is set to rides in its link (`linkState.ts`).** Dashboard
   variables are `v.<key>` and a widget's `useLinkState` settings are
   `w.<first 8 characters of its instance id>.<key>`, in the query string beside
@@ -923,6 +937,7 @@ widgetRuntime.ts        Widget Studio: records what the preview does when it run
 widgetLint.ts           Widget Studio: pattern checks on widget code
 widgetDataSource.ts     Widget Studio: schema and sample rows from a JSON response
 linkState.ts            What a view is set to, as v.* / w.* query params (codec + store)
+linkedPlace.ts          Handed-out links name their view in ?view=&tab=, lifted to the hash on load
 workingSet.ts           The sidebar's lists: GET /api/apps/ with this tab's changes
                         over it (pure; drawn by components/SidebarViews.tsx
                         and SidebarSearch.tsx)
@@ -976,12 +991,13 @@ missing hides itself.
 Run `npm run lint` before finishing; `npm run build` type-checks via `tsc -b`
 and is the real gate, since dev mode won't surface every type error.
 
-`linkState.ts`, `schedules.ts`, `discoverRoute.ts`, `discoverPage.ts`,
+`linkState.ts`, `linkedPlace.ts`, `schedules.ts`, `discoverRoute.ts`, `discoverPage.ts`,
 `workingSet.ts` and `actionLogs.ts` have their own tests, run with Node 22.6
 or later and nothing to install:
 
 ```
 node --experimental-strip-types tests/link_state.test.ts      # 17 passed
+node --experimental-strip-types tests/linked_place.test.ts    # 11 passed
 node --experimental-strip-types tests/schedules.test.ts       # 25 passed
 node --experimental-strip-types tests/discover_route.test.ts  # 6 passed
 node --experimental-strip-types tests/discover_page.test.ts   # 20 passed

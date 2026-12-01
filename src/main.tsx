@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { stripLegacyEnvParam } from './contentEnv'
+import { liftLinkedPlace } from './linkedPlace'
 import { takeOAuthOutcome } from './schedules'
 import { Root } from './Root.tsx'
 import './index.css'
@@ -9,6 +10,8 @@ import './index.css'
 stripLegacyEnvParam()
 // Likewise the outcome of connecting an account, which is shown once and not kept in links.
 takeOAuthOutcome()
+// A link names its view in the query, which survives the sign-in; the app reads it from the hash.
+liftLinkedPlace()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

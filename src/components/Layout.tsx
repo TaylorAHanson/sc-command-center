@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useDashboardStore, type App, type AppVersion, type ArchivedApp } from '../store/dashboardStore';
+import { useDashboardStore, type App, type AppVersion, type ArchivedApp, type UnopenedView } from '../store/dashboardStore';
 import { Plus, Menu, LayoutGrid, Copy, Share2, Lock, Unlock, Shield, Code, BookOpen, Bot, ScrollText, Settings2, AppWindow, Compass, Archive, ChevronRight, RotateCcw, Trash2, X, Loader2, FileText, History, Undo2, CalendarClock, Search, Star, Pencil } from 'lucide-react';
 import clsx from 'clsx';
 import { ConfirmModal } from './ConfirmModal';
@@ -14,6 +14,7 @@ import { WidgetTray } from './WidgetTray';
 import { AgentDrawer } from './AgentDrawer';
 import { WelcomeOverlay, type WelcomeSpot } from './WelcomeOverlay';
 import { ArchivedViewNotice } from './ArchivedViewNotice';
+import { UnopenedViewNotice } from './UnopenedViewNotice';
 import { archiveNote } from '../archive';
 import { AppSettingsModal } from './AppSettingsModal';
 import { AddTabMenu, TabBar } from './TabBar';
@@ -163,7 +164,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const {
     apps, sidebar, sidebarStatus, isFavorite, toggleFavorite, opening, openHome,
     activeAppId, activeApp, activeAppTab, openRoute, addApp, deleteApp, archiveApp, restoreApp, fetchArchived, renameApp,
-    archivedView, restoreArchivedView,
+    archivedView, unopenedView, restoreArchivedView,
     duplicateApp, generateShareLink, toggleLock, configModal, closeConfigModal, isAdmin, username,
     canEditApp, canEditLayout, addTab, setTabLayout, isLoading, modeOf, setAppMode, loadPreflight, publishApp, discardDraft, fetchHistory, revertApp, sharingChanged,
   } = useDashboardStore();
@@ -383,7 +384,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [archivedDismissed, setArchivedDismissed] = useState<string | null>(null);
   const archivedHere = currentPage === null && !activeApp && !opening && archivedView
     && archivedView.ref === activeAppId && archivedDismissed !== archivedView.ref ? archivedView : null;
-  const showWelcome = currentPage === null && !isLoading && !archivedHere
+  // Likewise a link to a view that couldn't be opened, which would otherwise look
+  // like the link had opened the Welcome panel.
+  const [unopenedDismissed, setUnopenedDismissed] = useState<UnopenedView | null>(null);
+  const unopenedHere = currentPage === null && !activeApp && !opening && unopenedView
+    && unopenedView.ref === activeAppId && unopenedDismissed !== unopenedView ? unopenedView : null;
+  const showWelcome = currentPage === null && !isLoading && !archivedHere && !unopenedHere
     && (welcomeRequested || welcomeFirstRun || (!activeApp && !opening));
   // The assistant is the first thing the panel offers, so it is open beside it.
   // Once: closing the drawer while the panel is still up keeps it closed.
@@ -807,6 +813,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   return refusal;
                 }}
                 onDismiss={() => setArchivedDismissed(archivedHere.ref)}
+              />
+            )}
+            {unopenedHere && (
+              <UnopenedViewNotice
+                view={unopenedHere}
+                onRetry={() => { void openRoute(unopenedHere.route); }}
+                onDismiss={() => setUnopenedDismissed(unopenedHere)}
               />
             )}
             {showWelcome && (

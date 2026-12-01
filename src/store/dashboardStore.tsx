@@ -201,6 +201,13 @@ interface DashboardContextType {
    * of the view, with Restore for its managers.
    */
   archivedView: (ArchivedView & { ref: string }) | null;
+  /**
+   * The last link that named a view which couldn't be opened, and why: not there
+   * for this person (404, which is also what a view not shared with them answers),
+   * or the read failed. Null once a view opens. The canvas says so in place of the
+   * view, rather than showing the Welcome panel as though no link had been followed.
+   */
+  unopenedView: UnopenedView | null;
   /** Restores the archived view on screen and opens it. Resolves to the server's refusal, if any. */
   restoreArchivedView: () => Promise<string | null>;
   /** Reads the view first if this tab hasn't: a save sends the whole spec. */
@@ -253,6 +260,23 @@ interface DashboardContextType {
   /** Pass `initialConfig` (even `{}`) when changing a placed widget; leave it out when placing one. */
   openConfigModal: (widgetId: string, onSave: (config: any) => void, initialConfig?: any) => void;
   closeConfigModal: () => void;
+}
+
+export interface UnopenedView {
+  /** The view as the link named it, which is what `activeAppId` holds meanwhile. */
+  ref: string;
+  reason: 'unavailable' | 'failed';
+  /** The route to try again. */
+  route: AppRoute;
+}
+
+// A read of one view that the server refused or failed, with its status (0: it never arrived).
+class ViewReadFailed extends Error {
+  status: number;
+  constructor(status: number) {
+    super(`HTTP ${status}`);
+    this.status = status;
+  }
 }
 
 const DashboardContext = createContext<DashboardContextType | undefined>(undefined);
@@ -461,7 +485,9 @@ export const DashboardProvider: React.FC<{
   // a ref means, including one named by a name it has since been renamed from.
   // An archived view answers 410 with who archived it and why, to anyone it is
   // shared with; that is kept for the canvas to say so rather than show nothing.
+  // Anything else that isn't an app throws, so a link can say why it didn't open.
   const [archivedView, setArchivedView] = useState<(ArchivedView & { ref: string }) | null>(null);
+  const [unopenedView, setUnopenedView] = useState<UnopenedView | null>(null);
   const readApp = useCallback(async (ref: string): Promise<App | null> => {
     const res = await fetch(`/api/apps/${encodeURIComponent(ref)}`);
     if (res.status === 410) {
@@ -469,7 +495,8 @@ export const DashboardProvider: React.FC<{
       if (body?.archived) setArchivedView({ ...body.archived, ref });
       return null;
     }
-    return res.ok ? fromServer((await res.json()).app) : null;
+    if (!res.ok) throw new ViewReadFailed(res.status);
+    return fromServer((await res.json()).app);
   }, []);
 
   // A later open outranks one still being read, so a slow view never replaces
@@ -503,6 +530,7 @@ export const DashboardProvider: React.FC<{
 
     const seq = ++openSeq.current;
     setArchivedView(null);
+    setUnopenedView(null);
     let app = appsRef.current.find(a => refersTo(route.appId, a));
     canonicalize(app);
     if (!app) {
@@ -518,6 +546,10 @@ export const DashboardProvider: React.FC<{
       } catch (e) {
         if (seq !== openSeq.current) return;
         console.error('Failed to open the linked view', e);
+        // 404 is also how the server answers someone the view isn't shared with,
+        // and 403 someone who may not see it; neither is a reason to retry silently.
+        const status = e instanceof ViewReadFailed ? e.status : 0;
+        setUnopenedView({ ref: route.appId, reason: status === 404 || status === 403 ? 'unavailable' : 'failed', route: asked });
       }
     }
     setOpening(false);
@@ -1177,7 +1209,7 @@ export const DashboardProvider: React.FC<{
       activeAppId, activeApp, activeAppTab, activeDomain, setActiveDomain, isLoading, isAdmin, username, openRoute, pendingWidgetId, clearPendingWidget,
       standalone: Boolean(standalone),
       variables, setVariable,
-      addApp, deleteApp, archiveApp, restoreApp, fetchArchived, archivedView, restoreArchivedView, renameApp, setActiveAppId: selectApp,
+      addApp, deleteApp, archiveApp, restoreApp, fetchArchived, archivedView, unopenedView, restoreArchivedView, renameApp, setActiveAppId: selectApp,
       selectTab, addTab, setTabLayout, renameTab, moveTab, removeTab,
       duplicateApp, addWidget, removeWidget, updateWidget, updateLayout,
       toggleLock, setPinnedAgent, updateAppSpec, canEditApp, canEditLayout,

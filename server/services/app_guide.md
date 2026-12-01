@@ -273,7 +273,7 @@ shows while the app reads every view; what it has read can already be found.
   and the settings a widget keeps in the link (typically a sort, a search, a
   date range, a selected segment or tab, a page size). So a reload, Back, and a
   copied or pasted link open the view set the same way. They sit before the
-  `#`, like `?v.region=West&w.3f2a91c0.sort=revenue#/app/sales`. A setting
+  view's name in the address, like `?view=sales&v.region=West&w.3f2a91c0.sort=revenue`. A setting
   still at its default is left out, and if a view's settings would make the link
   longer than about 1,500 characters, the largest are left out of it. Switching
   tabs keeps them; opening a different view starts that view without them.
@@ -289,17 +289,20 @@ shows while the app reads every view; what it has read can already be found.
   details are never saved. In the studio's preview these settings are only
   kept in memory, since the studio has no view link.
 - Links use names, not codes. A published view's link is its name, like
-  `#/app/supply-hub/inventory`; a second view with the same name gets
+  `?view=supply-hub&tab=inventory`; a second view with the same name gets
   `supply-hub-2`. Renaming a view gives it a new link when it is next
   published, and links to the old name keep opening it. A view that has never
   been published is linked by its name followed by its id, like
-  `#/app/q3-review-3f2a…`. A tab goes by its name unless two tabs would share
+  `?view=q3-review-3f2a…`. A tab goes by its name unless two tabs would share
   one; after a tab is renamed, an old link to it opens the first tab. Links with
   ids from before this, and links that still carry `?env=` from the old
   Dev/Test/Prod switcher, keep working.
-- **A link opens only for people the view is shared with.** Anyone else is told
-  the view isn't there, exactly as if it didn't exist, so a link never confirms
-  that something exists. An archived view's link, opened by someone it is
+- **A link opens only for people the view is shared with.** Anyone else sees
+  "This view isn't available to you": it may not be shared with them or may have
+  been deleted, and the message never says which, so a link never confirms that
+  something exists. They should ask whoever sent the link to share it with them.
+  If the view couldn't be read for another reason, the message says "This view
+  couldn't be opened". Both offer **Try again**. An archived view's link, opened by someone it is
   shared with, says the view is archived, who archived it and when (or that it
   was archived automatically for going unused); people who manage it get
   **Restore** right there, and everyone else is told whom to ask. Inside the Command Center, people who can manage the view see its
@@ -307,9 +310,11 @@ shows while the app reads every view; what it has read can already be found.
   to open on its own from its link always shows the published version there,
   read-only, even to its managers, who use **Edit** to go back to the draft.
   Everyone who could open a view before the upgrade to sharing still can. Links
-  still need the usual
-  sign-in, and links copied before the link format changed
-  (`?shared_view=…`, `#/view/…`) keep working; new ones look like `#/app/…`.
+  still need the usual sign-in, and a link opened by someone who has to sign in
+  first opens the view once they have. Once a link opens, the address bar shows
+  `#/app/…`; that address works but can lose the view when pasted to someone
+  who then has to sign in, so share with **Copy link**. Links copied before the
+  link format changed (`#/app/…`, `?shared_view=…`, `#/view/…`) keep working.
 
 ## View settings
 

@@ -4,6 +4,9 @@
 //
 //   ?v.region=West&w.3f2a91c0.sort=revenue#/app/sales/overview
 //
+// (A link handed out puts the route in the query too, `?view=sales&tab=overview&v.…`,
+// and main.tsx moves it back into the hash on load: see `linkedPlace.ts`.)
+//
 // `v.<key>` is a dashboard variable; `w.<scope>.<key>` is one widget's setting,
 // where the scope is the first 8 characters of the widget's instance id. The
 // state lives in the query string because the hash is the route

@@ -16,9 +16,15 @@
 //
 // Links no longer carry a workspace: `?env=` from before is stripped on load.
 //
+// A link handed out of the app (`appLink`) carries its place in the query instead,
+// `?view=<app>&tab=<tab>`, so that it survives the Databricks sign-in, which drops
+// everything after `#`; main.tsx moves it into the hash before anything reads the
+// address. See `linkedPlace.ts`.
+//
 // What the view is set to (its filters, its widgets' settings) rides in the
 // query string beside the route: see `linkState.ts`.
 import { shownTab, type App, type AppTab } from './appSpec';
+import { withLinkedPlace } from '../linkedPlace';
 
 export interface AppRoute {
   /** As a link names it until resolved: id, link name or `<name>-<id>`. */
@@ -146,9 +152,15 @@ export const routeTab = (app: App, tabRefOrId: string | null): string | null =>
 /** Whether an app shows on its own when a link to it is opened. */
 export const isStandalone = (app?: App | null): boolean => app?.spec?.presentation === 'standalone';
 
-/** `search` is what the view is set to (`writeLinkState`), so the link opens on it. */
-export const appLink = (app: App, tabId?: string | null, widgetId?: string | null, search = ''): string =>
-  `${window.location.origin}${window.location.pathname}${search}${appHash(app, tabId, widgetId)}`;
+/**
+ * A link to send someone: the place in the query, where a sign-in keeps it
+ * (`linkedPlace.ts`), named as `appHash` names it. `search` is what the view is
+ * set to (`writeLinkState`), so the link opens on it.
+ */
+export const appLink = (app: App, tabId?: string | null, widgetId?: string | null, search = ''): string => {
+  const place = parseAppRoute(appHash(app, tabId, widgetId))!;
+  return `${window.location.origin}${window.location.pathname}${withLinkedPlace(search, place)}`;
+};
 
 /**
  * The query string once a link has been read, so a reload doesn't act on it

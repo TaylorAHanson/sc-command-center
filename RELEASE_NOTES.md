@@ -67,6 +67,8 @@
 
 ### Fixed
 
+- **Links survive signing in.** A view link that asks you to sign in first now opens the view afterwards, instead of your last view or the Welcome panel.
+- **A link that can't open says why.** A view that isn't shared with you, or didn't load, shows a message with **Try again** instead of the Welcome panel.
 - **Action Logs times are in your time zone.** Timestamps match the Activity tab instead of being shown hours off.
 - **Only Administrators can read Action Logs.** The app refuses the action log to everyone else; everyone's actions are still recorded.
 

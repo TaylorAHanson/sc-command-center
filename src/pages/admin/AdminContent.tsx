@@ -13,6 +13,7 @@ import {
 } from '../../sharing';
 import { formatServerTime } from './time';
 import { archiveNote } from '../../archive';
+import { withLinkedPlace } from '../../linkedPlace';
 import type { ArchiveMarker } from '../../widgetRegistry';
 
 interface ContentItem {
@@ -68,8 +69,9 @@ const archiveUrl = (item: ContentItem, kind: 'archive' | 'restore'): string => {
     return item.object_type === 'app' ? `/api/apps/${id}/${kind}` : `/api/widgets/custom/${id}/${kind}`;
 };
 
+// In the query, like every link handed out, so it survives a sign-in (`linkedPlace.ts`).
 const viewLink = (id: string) =>
-    `${window.location.origin}${window.location.pathname}#/app/${encodeURIComponent(id)}`;
+    `${window.location.origin}${window.location.pathname}${withLinkedPlace('', { appId: id, tabId: null, widgetId: null })}`;
 
 const filterBtn = (active: boolean) => clsx(
     'px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap',
