@@ -202,6 +202,8 @@ class FakeCursor:
             heads = [_latest(v, live=True) for k, v in s.tables["widgets"].items() if k in params[0]]
             self._answer(("id", "version", "name", "domain", "is_certified"),
                          [{**h, "is_certified": h.get("is_certified") or 0} for h in heads if h])
+        elif text.startswith("SELECT DISTINCT id FROM widgets WHERE id = ANY"):
+            self._rows = [(i,) for i in s.tables["widgets"] if i in params[0]]
         elif text.startswith("SELECT id, version, name, description") and "FROM widgets" in text:
             # The library query; which source it carries is Postgres's to work out.
             self.description = [("id",), ("domain",), ("version",), ("is_latest",)]
@@ -859,6 +861,69 @@ def test_composing_refuses_a_view_the_caller_cannot_open():
     exc = refused(store, apps.compose_app, apps.AppCompose(name="Hub", source_ids=["v1", "g1"]))
     assert exc.status_code == 404 and "g1" in exc.detail
     assert store.writes() == [] and store.granted == []
+
+
+SAFE = "export default function W() { return null; }"
+
+
+def view_file(*widgets, view_id=UUID, pin=None):
+    spec = app_spec.legacy_spec(view_id, [{"i": f"w{n}", "type": w["id"], "props": {"_version": 1}}
+                                          for n, w in enumerate(widgets)])
+    return {"__type": "sccc-view", "version": 1, "exported_from": "dev",
+            "view": {"id": view_id, "name": "Ops", "domain": "Supply", "spec": spec, "pinned_agent_id": pin},
+            "widgets": list(widgets)}
+
+
+def widget_entry(widget_id, code=SAFE, name="Chart"):
+    return {"id": widget_id, "name": name, "tsx_code": code, "data_source_type": "none", "data_source": None,
+            "configuration_mode": "none", "config_schema": None, "layout_kind": "card", "is_executable": False}
+
+
+def test_importing_a_view_file_makes_drafts_the_importer_owns():
+    # CUSTOM is here already with the same code ("x") and shared with everyone;
+    # SECOND is new to this app.
+    store = Store(widgets=[(CUSTOM, "Chart", 0)], acl={("widget", CUSTOM): {"*": USE}})
+    raw = view_file(widget_entry(CUSTOM, code="x"), widget_entry(SECOND, name="Table"), pin="agent-gone")
+    result = run(store, apps.import_app, raw)
+
+    assert result["id"] == UUID and result["state"] == "draft_only", "an id new to this app is kept"
+    assert [w["id"] for w in result["widgets_created"]] == [SECOND]
+    assert [w["id"] for w in result["widgets_reused"]] == [CUSTOM]
+    assert result["agents_cleared"] == ["agent-gone"]
+    assert store.draft(SECOND, "widget")["name"] == "Table"
+    assert store.draft(CUSTOM, "widget") is None, "a widget already here is placed, never changed"
+    saved = store.draft(UUID)
+    spec = json.loads(saved["spec_json"])
+    assert [w["type"] for w in spec["tabs"][0]["widgets"]] == [CUSTOM, SECOND]
+    assert all("_version" not in w["props"] for w in spec["tabs"][0]["widgets"])
+    assert saved["username"] == ME and saved["domain"] == "Supply" and saved["pinned_agent_id"] is None
+    assert store.granted == [("widget", SECOND, ME, True), ("app", UUID, ME, True)]
+
+
+def test_importing_the_same_file_twice_makes_a_second_view_and_reuses_the_first_import_widgets():
+    store = Store()
+    raw = view_file(widget_entry(SECOND))
+    run(store, apps.import_app, raw)
+    again = run(store, apps.import_app, raw)
+    assert again["id"] != UUID, "the view's id is taken now, so the copy gets its own"
+    assert again["widgets_created"] == [] and [w["id"] for w in again["widgets_reused"]] == [SECOND]
+    spec = json.loads(store.draft(again["id"])["spec_json"])
+    assert spec["tabs"][0]["id"] == again["id"], "its only tab moves with it"
+
+
+def test_an_unsafe_widget_in_the_file_imports_nothing():
+    store = Store()
+    raw = view_file(widget_entry(SECOND), widget_entry(CUSTOM, code="export default () => eval('1')", name="Bad"))
+    exc = refused(store, apps.import_app, raw)
+    assert exc.status_code == 400 and "Bad" in exc.detail
+    assert store.drafts == {} and store.granted == []
+
+
+def test_a_file_that_is_not_a_view_file_is_refused_before_anything_is_read():
+    store = Store()
+    exc = refused(store, apps.import_app, {"__type": "sccc-widget", "widget": {}})
+    assert exc.status_code == 400 and "Widget Studio" in exc.detail
+    assert store.statements == []
 
 
 if __name__ == "__main__":

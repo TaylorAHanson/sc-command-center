@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Clock, GripVertical, Layers, Plus, Sparkles, Star, Telescope, X } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Clock, FileUp, GripVertical, Layers, Loader2, Plus, Sparkles, Star, Telescope, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useDashboardStore } from '../store/dashboardStore';
 import { discoverHref } from '../discover';
@@ -117,14 +117,18 @@ export const SidebarViews: React.FC<{
   /** A row or link was chosen: whatever covers the canvas should give way. */
   onOpen: () => void;
   onNewView: () => void;
+  /** A `.view.json` file was chosen; resolves once it is imported or refused. */
+  onImportView: (file: File) => Promise<void>;
   onNotice: (message: string) => void;
   searchRef?: React.Ref<HTMLInputElement>;
   /** Classes that light up Browse views for the Welcome panel. */
   browseSpot?: string | false;
-}> = ({ selectedId, onOpen, onNewView, onNotice, searchRef, browseSpot }) => {
+}> = ({ selectedId, onOpen, onNewView, onImportView, onNotice, searchRef, browseSpot }) => {
   const { sidebar, sidebarStatus, refreshSidebar, toggleFavorite, moveFavorite, removeFromRecent } = useDashboardStore();
   const [dragged, setDragged] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  const [importing, setImporting] = useState(false);
+  const importInput = useRef<HTMLInputElement>(null);
   const ready = sidebarStatus === 'ready';
 
   const toggle = async (row: SidebarRow) => {
@@ -262,6 +266,29 @@ export const SidebarViews: React.FC<{
         >
           <Plus className="w-4 h-4" aria-hidden />
           <span>New view</span>
+        </button>
+        <input
+          ref={importInput}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          onChange={e => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            setImporting(true);
+            onImportView(file).finally(() => setImporting(false));
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => importInput.current?.click()}
+          disabled={importing}
+          title="A view exported to a file, from this app or another, with its widgets: yours, unpublished, until you share and publish it"
+          className={footLink}
+        >
+          {importing ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <FileUp className="w-4 h-4" aria-hidden />}
+          <span>{importing ? 'Importing…' : 'Import view…'}</span>
         </button>
         <a
           href={discoverHref({ scope: 'mine', sort: 'updated' })}

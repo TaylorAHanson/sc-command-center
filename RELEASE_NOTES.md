@@ -26,6 +26,7 @@
 
 ### Added
 
+- **Move a view to another app.** **Export to file** in a view's **⋯** menu downloads it with its widgets; **Import view…** in the sidebar opens it as your own draft.
 - **Discover.** **Browse views** opens a page to search every view you can open, browse rails such as Featured and Popular this month, and filter by domain or owner.
 - **Search by meaning.** With hybrid search on (Admin Panel → Settings → **Search**), Discover finds views by what they're about, so "late shipments" finds "Delayed deliveries".
 - **Favorites and Recent.** Star a view to keep it at the top of the sidebar, and drag or press Alt+↑/↓ to reorder; **Recent** lists the last five views you opened.

@@ -13,7 +13,9 @@ const Body = () => (
     </Lead>
     <P>
       <Needs role="Administrator" /> This is for moving everything between <em>deployed apps</em>, for example from a development app to a stage app. Inside one app,
-      changes reach people by publishing; see <GuideLink to="publishing">Drafts &amp; publishing</GuideLink>.
+      changes reach people by publishing; see <GuideLink to="publishing">Drafts &amp; publishing</GuideLink>. To move one
+      view and its widgets, anyone can use <UI>Export to file</UI> instead; see{' '}
+      <GuideLink to="views" anchor="export-import">Move a view to another app</GuideLink>.
     </P>
 
     <H2 id="export">Download a snapshot</H2>

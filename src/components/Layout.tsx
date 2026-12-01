@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useDashboardStore, type App, type AppVersion, type ArchivedApp, type UnopenedView } from '../store/dashboardStore';
-import { Plus, Menu, LayoutGrid, Copy, Share2, Lock, Unlock, Shield, Code, BookOpen, Bot, ScrollText, Settings2, AppWindow, Compass, Archive, ChevronRight, RotateCcw, Trash2, X, Loader2, FileText, History, Undo2, CalendarClock, Search, Star, Pencil } from 'lucide-react';
+import { Plus, Menu, LayoutGrid, Copy, Download, Share2, Lock, Unlock, Shield, Code, BookOpen, Bot, ScrollText, Settings2, AppWindow, Compass, Archive, ChevronRight, RotateCcw, Trash2, X, Loader2, FileText, History, Undo2, CalendarClock, Search, Star, Pencil } from 'lucide-react';
 import clsx from 'clsx';
 import { ConfirmModal } from './ConfirmModal';
 import { DraftBar, PublishDialog, ShareDialog } from './sharing';
@@ -16,6 +16,7 @@ import { WelcomeOverlay, type WelcomeSpot } from './WelcomeOverlay';
 import { ArchivedViewNotice } from './ArchivedViewNotice';
 import { UnopenedViewNotice } from './UnopenedViewNotice';
 import { archiveNote } from '../archive';
+import { importCaveats } from '../viewFile';
 import { AppSettingsModal } from './AppSettingsModal';
 import { AddTabMenu, TabBar } from './TabBar';
 import { FilterBar } from './FilterBar';
@@ -165,7 +166,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     apps, sidebar, sidebarStatus, isFavorite, toggleFavorite, opening, openHome,
     activeAppId, activeApp, activeAppTab, openRoute, addApp, deleteApp, archiveApp, restoreApp, fetchArchived, renameApp,
     archivedView, unopenedView, restoreArchivedView,
-    duplicateApp, generateShareLink, toggleLock, configModal, closeConfigModal, isAdmin, username,
+    duplicateApp, exportApp, importApp, generateShareLink, toggleLock, configModal, closeConfigModal, isAdmin, username,
     canEditApp, canEditLayout, addTab, setTabLayout, isLoading, modeOf, setAppMode, loadPreflight, publishApp, discardDraft, fetchHistory, revertApp, sharingChanged,
   } = useDashboardStore();
   const shell = useShell();
@@ -180,6 +181,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [removing, setRemoving] = useState<{ app: { id: string; name: string }; archive: boolean } | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // A view that was imported but didn't arrive whole: what it left out.
+  const [imported, setImported] = useState<{ name: string; message: string } | null>(null);
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [archived, setArchived] = useState<ArchivedApp[] | null>(null);
   // The loaded view behind what's on screen: in Published mode `activeApp` is
@@ -446,6 +449,17 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 selectedId={currentPage === null ? activeAppId || null : null}
                 onOpen={() => setWelcomeRequested(false)}
                 onNewView={() => { setCurrentPage(null); setWelcomeRequested(false); addApp(`View ${sidebar.mineTotal + 1}`); }}
+                onImportView={async file => {
+                  try {
+                    const result = await importApp(file);
+                    setCurrentPage(null);
+                    setWelcomeRequested(false);
+                    const message = importCaveats(result);
+                    if (message) setImported({ name: result.name, message });
+                  } catch (e) {
+                    setNotice(`Couldn’t import “${file.name}”: ${e instanceof Error ? e.message : String(e)}`);
+                  }
+                }}
                 onNotice={setNotice}
                 searchRef={searchRef}
                 browseSpot={spot('global-views')}
@@ -605,6 +619,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                       key: 'copy', label: 'Make a copy', icon: Copy,
                       title: 'A copy of your own in My views, to change as you like',
                       onSelect: () => { duplicateApp(activeApp.id); },
+                    }, {
+                      key: 'export', label: 'Export to file', icon: Download,
+                      title: 'Download this view and its widgets as a file, to import into another Command Center or share',
+                      onSelect: async () => {
+                        const refusal = await exportApp(activeApp.id);
+                        if (refusal) setNotice(refusal);
+                      },
                     }] : []),
                     ...(!currentPage && activeApp && isStandalone(activeApp) ? [{
                       key: 'preview', label: 'Preview as a viewer', icon: AppWindow,
@@ -984,6 +1005,18 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             className="mt-3 w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue"
           />
         </ConfirmModal>,
+        document.body,
+      )}
+
+      {imported && createPortal(
+        <ConfirmModal
+          title={`Imported “${imported.name}”`}
+          message={imported.message}
+          confirmLabel="OK"
+          variant="primary"
+          onCancel={() => setImported(null)}
+          onConfirm={() => setImported(null)}
+        />,
         document.body,
       )}
 

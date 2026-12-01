@@ -2192,6 +2192,9 @@ export const WidgetStudio: React.FC<WidgetStudioProps> = ({ editWidgetId, cloneW
     const handleImportFile = async (file: File) => {
         try {
             const parsed = JSON.parse(await file.text());
+            if (parsed?.__type === 'sccc-view') {
+                throw new Error('This is a view file. Import it with Import view… in the sidebar, under New view.');
+            }
             // Tolerate either our wrapper ({ widget: {...} }) or a raw widget object.
             const w = (parsed && typeof parsed === 'object' && parsed.widget) ? parsed.widget : parsed;
             if (!w || typeof w !== 'object' || (!w.tsx_code && !w.name)) {

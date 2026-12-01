@@ -98,6 +98,8 @@ server/                 FastAPI gateway — see server/AGENTS.md
                        background.py (work on a timer, once across
                        workers), capabilities.py (optional features:
                        off until set up), activity.py (who did what),
+                       view_bundle.py (a view and its widgets as a
+                       file: Export to file / Import view…),
                        view_catalog.py + view_signals.py (Discover: the
                        view catalog, its search, opens and favorites),
                        working_set.py (the sidebar's light list,

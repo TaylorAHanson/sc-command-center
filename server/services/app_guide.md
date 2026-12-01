@@ -29,7 +29,7 @@ own Databricks identity and sees only the data and assets that identity can
 reach.
 
 The left sidebar holds a search box, your views (**Favorites** and **Recent**,
-then **New for you**, **New view**, **My views** and **Browse views**, then a
+then **New for you**, **New view**, **Import view…**, **My views** and **Browse views**, then a
 collapsed **Archived** group), the Widget Library, Widget Studio, Agent Studio, and —
 under Resources — Getting Started, the User Guide, Release Notes, and, for
 Administrators, the Admin Panel. The assistant (this chat) is the panel on the
@@ -80,6 +80,8 @@ them and published (see *Sharing and permissions* and *Drafts and publishing*).
     Browse views.
   - **New view** creates a blank one: a draft that only you can see until you
     share and publish it.
+  - **Import view…** opens a `.view.json` file from **Export to file** as a new
+    view of your own.
   - **My views**, with how many you own, opens every view you own in Browse
     views (its **Mine** filter), the ones never published first.
   - **Browse views** opens the Discover page.
@@ -105,6 +107,9 @@ them and published (see *Sharing and permissions* and *Drafts and publishing*).
   who can manage the view see either.
 - **Make a copy** (in the view's ⋯ menu) makes a copy of your own, of any view
   you can open; it opens at once and is counted in My views.
+- **Export to file** (in the view's ⋯ menu) downloads the view and its widgets
+  as a `.view.json` file, which **Import view…** opens in a different Command
+  Center deployment; the section on moving data between apps has the details.
 - **The view header** shows the view's name and, for people who can manage it,
   a state chip beside the name: **Not published yet**, **Published** or
   **Unpublished changes**; hovering the chip explains what it means. On the
@@ -119,7 +124,7 @@ them and published (see *Sharing and permissions* and *Drafts and publishing*).
   - **Layout** (called **This tab** when the view has several tabs): **Cards on
     a grid** or **Full page**, with a check against the current one, and **Add
     a tab…** on a one-tab view. Shown to whoever may change the view's tabs.
-  - **View**: **Make a copy**, **Preview as a viewer** (on a view set to open on
+  - **View**: **Make a copy**, **Export to file**, **Preview as a viewer** (on a view set to open on
     its own), **Rename…**, **View settings…**, **Lock layout** / **Unlock
     layout**, and, for managers, **Delete view…** or **Archive view…**.
   - **Versions**, for managers: **Version history…** once the view has been
@@ -1145,7 +1150,24 @@ never deletes anything, and anything archived can be restored exactly as it was.
 
 Each deployment of the Command Center (the dev app, the test app, production) has
 its own database, so widgets, views and agents made in one don't appear in
-another. **Admin Panel → Data Migration** (Administrators) moves them:
+another.
+
+**One view at a time**, open to everyone: **Export to file** in a view's ⋯ menu
+downloads a `.view.json` file holding the view and every widget on it, as you
+see it (your draft if you manage the view, otherwise the published version). In
+the other app, **Import view…** in the sidebar (under New view) opens it as a new
+view: a draft only the importer sees, with its widgets as their drafts too, so
+**Publish** offers to publish them with the view. Importing changes nothing
+already there: a widget the app already has with the same code and data source
+(and that the importer can use) is reused; different content under the same id
+comes in as a new copy. Agents are not in the file; a pinned agent stays pinned
+only if the other app has it and the importer can use it, otherwise the view
+opens with the default agent and the importer is told. Widgets read data by
+table name, so viewers need the same grants in the other workspace. A view file
+and a Widget Studio widget file each go to their own import, which says so if
+given the other.
+
+**Everything at once**: **Admin Panel → Data Migration** (Administrators):
 
 1. In the app that has the data, choose what to include and **Download
    snapshot**. The file holds every published version and unpublished draft of

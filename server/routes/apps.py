@@ -13,6 +13,7 @@ exists to someone it isn't shared with.
 """
 import logging
 import uuid
+from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from databricks.sdk import WorkspaceClient
@@ -21,6 +22,7 @@ from fastapi.responses import JSONResponse
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel
 
+from config.settings import get_app_environment
 from database import content_env, get_db_connection
 from middleware.auth import get_db_client, get_db_client_sp
 from routes import custom_widgets as widget_routes
@@ -28,7 +30,7 @@ from routes.roles import _get_current_username
 from routes.widget_studio import quick_helper_reply
 from services import access, app_links, app_spec, app_store, drafts, look_helper
 from services import activity, content_archive, settings_store
-from services import view_catalog, working_set
+from services import view_bundle, view_catalog, working_set
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -389,6 +391,105 @@ def compose_app(body: AppCompose, w: WorkspaceClient = Depends(get_db_client)):
     return {"status": "success", "id": app_id, "state": drafts.DRAFT_ONLY, "tabs": len(spec["tabs"])}
 
 
+def _taken_widget_ids(c, ids: List[str]) -> set:
+    """Widget ids with any version (retired ones too) or a draft here."""
+    if not ids:
+        return set()
+    c.execute("SELECT DISTINCT id FROM widgets WHERE id = ANY(%s)", (list(ids),))
+    taken = {str(r[0]) for r in c.fetchall()}
+    return taken | set(drafts.drafts(c, WIDGET, ids))
+
+
+@router.post("/import")
+def import_app(bundle: Dict[str, Any], w: WorkspaceClient = Depends(get_db_client)):
+    """A view file (`GET /{id}/export`, perhaps from another app) as a new view, with its widgets.
+
+    Anyone may import, as anyone may build: the view and every widget it brings
+    are drafts owned by the caller, so nobody else sees them until the caller
+    shares and publishes. Nothing already here is changed; see
+    `services/view_bundle.py` for which widgets are reused and which copied.
+    """
+    try:
+        parsed = view_bundle.parse(bundle)
+    except view_bundle.BundleError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    name = str(parsed.view.get("name") or "").strip() or "Imported view"
+
+    who = access.caller(w)
+    is_custom = app_store.is_custom_widget
+    widget_ids = list(dict.fromkeys([e["id"] for e in parsed.widgets] + view_bundle.placed_ids(parsed, is_custom)))
+    widget_levels = access.levels_for(who, WIDGET, widget_ids)
+    agent_ids = view_bundle.agent_ids(parsed)
+    usable_agents = set(access.levels_for(who, AGENT, agent_ids))
+
+    conn = _connect()
+    try:
+        c = conn.cursor()
+        usable = {}
+        for widget_id, level in widget_levels.items():
+            held = drafts.current(c, WIDGET, widget_id, level)
+            if held is not None:
+                usable[widget_id] = held
+        agents_here = {a for a in usable_agents if drafts.exists(c, AGENT, a)}
+        source_id = str(parsed.view.get("id") or "").strip()
+        plan = view_bundle.plan(
+            parsed,
+            usable_widgets=usable,
+            taken_widget_ids=_taken_widget_ids(c, widget_ids),
+            app_id_taken=not source_id or app_store.exists(c, source_id) or app_store.is_archived(c, source_id),
+            usable_agents=agents_here,
+            is_custom=is_custom,
+            new_id=lambda: str(uuid.uuid4()),
+        )
+        try:
+            spec = app_spec.validate_spec(plan.spec, plan.app_id)
+        except app_spec.SpecError as e:
+            raise HTTPException(status_code=400, detail=f"The view in this file can't be saved: {e}")
+        for widget_id, entry in plan.create:
+            try:
+                widget_routes.new_draft(c, widget_id, entry, who.username)
+            except HTTPException as e:
+                raise HTTPException(status_code=e.status_code,
+                                    detail=f"Widget “{entry.get('name')}” in the file: {e.detail}")
+        app_store.create_draft(
+            c, app_id=plan.app_id, name=name, domain=parsed.view.get("domain") or "General",
+            username=who.username, is_locked=bool(parsed.view.get("is_locked")),
+            pinned_agent_id=plan.pinned_agent_id, spec=spec,
+        )
+        conn.commit()
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception as e:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=f"Error importing the view: {str(e)}")
+    finally:
+        conn.close()
+
+    # After the commit, as for anything new: the access list is another schema.
+    for widget_id, _ in plan.create:
+        try:
+            access.grant_owner(WIDGET, widget_id, who.username)
+        except Exception:  # noqa: BLE001 - leaves a widget only admins reach, never one anyone can
+            logger.exception("Could not give %s Can manage on imported widget %s", who.username, widget_id)
+        activity.record(who.username, "widget.create", WIDGET, widget_id, {"imported": True})
+    _grant_owner(plan.app_id, who.username)
+    activity.record(who.username, "view.import", APP, plan.app_id, {
+        "from": bundle.get("exported_from"), "widgets_created": len(plan.create), "widgets_reused": len(plan.reused),
+    })
+    names = {e["id"]: e.get("name") for e in parsed.widgets}
+    return {
+        "status": "success",
+        "id": plan.app_id,
+        "name": name,
+        "state": drafts.DRAFT_ONLY,
+        "widgets_created": [{"id": wid, "name": e.get("name")} for wid, e in plan.create],
+        "widgets_reused": [{"id": wid, "name": names.get(wid)} for wid in plan.reused],
+        "widgets_missing": plan.unresolved,
+        "agents_cleared": plan.agents_cleared,
+    }
+
+
 @router.post("/")
 def create_app(body: AppCreate, w: WorkspaceClient = Depends(get_db_client)):
     """A new view, owned by the caller: a draft nobody else sees until they share and publish it."""
@@ -486,6 +587,37 @@ def app_widgets(app_id: str, mode: Optional[str] = None, w: WorkspaceClient = De
     finally:
         conn.close()
     return {"widgets": rows}
+
+
+@router.get("/{app_id}/export")
+def export_app(app_id: str, mode: Optional[str] = None, w: WorkspaceClient = Depends(get_db_client)):
+    """The view as a file, with the widgets it places, for `POST /import` here or in another app.
+
+    What the caller sees, as `/{id}/widgets` would hand it to them: Can use is
+    enough, and gets the published view; a manager gets the draft unless `mode`
+    says published. Reads only, apart from the activity record.
+    """
+    who = access.caller(w)
+    conn = _connect()
+    try:
+        c = conn.cursor()
+        app_id, level, row, _, _ = _open(c, who, app_id, mode)
+        draft = level == MANAGE and mode != "published"
+        spec = app_store.spec_of(row)
+        _, pinned = app_spec.placed_widgets(spec)
+        rows = widget_routes.bundle_rows(c, who, app_store.custom_widget_ids(spec), pinned, draft=draft)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error exporting the view: {str(e)}")
+    finally:
+        conn.close()
+    bundle = view_bundle.build(
+        {**row, "id": app_id}, spec, view_bundle.chosen_rows(rows, spec, draft=draft),
+        exported_at=datetime.now(timezone.utc).isoformat(), exported_from=get_app_environment() or None,
+    )
+    activity.record(who.username, "view.export", APP, app_id, {"widgets": len(bundle["widgets"])})
+    return bundle
 
 
 @router.put("/{app_id}")

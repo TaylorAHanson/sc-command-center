@@ -67,7 +67,7 @@ const Body = () => (
         [<UI>Widget Library</UI>, 'Sidebar', <>Opens the tray of widgets you can add. See <GuideLink to="widgets">Using widgets</GuideLink>.</>],
         [<><UI>Widget Studio</UI> and <UI>Agent Studio</UI></>, 'Sidebar', <>Where widgets and agents are built. See <GuideLink to="widget-studio">Widget Studio</GuideLink> and <GuideLink to="agent-studio">Agent Studio</GuideLink>.</>],
         [<UI>Resources</UI>, 'Sidebar, bottom', <><UI>Getting Started</UI>, <UI>User Guide</UI>, <UI>Release Notes</UI> and, if you have access, <UI>Admin Panel</UI>.</>],
-        ['View header', 'Top of the screen', <>The view's name, with a chip saying whether it is published on views you manage. On the right: <UI>Draft</UI> / <UI>Published</UI> when there are unpublished changes, the <UI>⋯</UI> menu (layout, <UI>Add a tab…</UI>, <UI>Make a copy</UI>, <UI>Rename…</UI>, <UI>View settings…</UI>, <UI>Lock layout</UI>, <UI>Delete view…</UI>, version history), <UI>Share</UI>, and <UI>Publish</UI> when there is something to publish.</>],
+        ['View header', 'Top of the screen', <>The view's name, with a chip saying whether it is published on views you manage. On the right: <UI>Draft</UI> / <UI>Published</UI> when there are unpublished changes, the <UI>⋯</UI> menu (layout, <UI>Add a tab…</UI>, <UI>Make a copy</UI>, <UI>Export to file</UI>, <UI>Rename…</UI>, <UI>View settings…</UI>, <UI>Lock layout</UI>, <UI>Delete view…</UI>, version history), <UI>Share</UI>, and <UI>Publish</UI> when there is something to publish.</>],
         ['The assistant', 'Button at the bottom right', <>Opens a panel down the right side that answers questions about the view and your data. See <GuideLink to="assistant">The assistant</GuideLink>.</>],
       ]}
     />

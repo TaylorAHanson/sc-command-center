@@ -579,6 +579,17 @@ def _save_draft(c, widget_id: str, body: Dict[str, Any], username: str,
     return payload
 
 
+def new_draft(c, widget_id: str, body: Dict[str, Any], username: str) -> Dict[str, Any]:
+    """A new widget's first draft, under an id the caller has already found free (a view import).
+
+    The checks every save gets: a name and code, and the runtime's safety rules.
+    Granting the creator Can manage is the caller's, after its commit.
+    """
+    if not (body.get("name") or "").strip() or not (body.get("tsx_code") or "").strip():
+        raise HTTPException(status_code=400, detail="Name and tsx_code are required")
+    return _save_draft(c, widget_id, body, username, None)
+
+
 @router.post("/custom")
 def create_custom_widget(widget: dict, w: WorkspaceClient = Depends(get_db_client)):
     """Start a widget as a draft only its creator (and admins) can see until it's published.

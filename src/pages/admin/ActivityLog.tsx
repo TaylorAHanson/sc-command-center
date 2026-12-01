@@ -77,6 +77,8 @@ const VERB_LABELS: Record<string, string> = {
     'view.restore': 'Restored a view',
     'view.delete': 'Deleted a view',
     'view.share': 'Changed who can see a view',
+    'view.export': 'Exported a view to a file',
+    'view.import': 'Imported a view from a file',
     'widget.create': 'Created a widget',
     'widget.publish': 'Published a widget',
     'widget.discard': 'Discarded a widget’s draft',

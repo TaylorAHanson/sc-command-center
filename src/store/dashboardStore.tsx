@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { widgetRegistry } from '../widgetRegistry';
+import { loadCustomWidgets, widgetRegistry } from '../widgetRegistry';
+import { downloadJson, viewFileName, type ViewImportResult } from '../viewFile';
 import { rememberedFilters, rememberFilters } from './rememberedFilters';
 import { filterDefaults, isPage, MAX_NAME_LENGTH, MAX_TABS, newAppSpec, PAGE_WIDGET_PLACE, retargetLinks, shownTab, withTab, type App, type AppFilter, type AppSpec, type AppTab, type TabLayout, type WidgetLayout } from './appSpec';
 import {
@@ -224,6 +225,10 @@ interface DashboardContextType {
   moveTab: (appId: string, fromIndex: number, toIndex: number) => void;
   removeTab: (appId: string, tabId: string) => void;
   duplicateApp: (appId: string) => Promise<void>;
+  /** Downloads the view, with its widgets, as a `.view.json` file. Resolves to the server's refusal, if any. */
+  exportApp: (appId: string) => Promise<string | null>;
+  /** A new view, with its widgets, from a `.view.json` file, opened once it's read. Throws the reason it couldn't be. */
+  importApp: (file: File) => Promise<ViewImportResult>;
   toggleLock: (appId: string) => void;
   setPinnedAgent: (appId: string, tabId: string | null, agentId: string | null) => void;
   /** Save a change to an app's spec; resolves to the server's refusal, if any. */
@@ -809,6 +814,42 @@ export const DashboardProvider: React.FC<{
     }));
   };
 
+  // What the caller sees is what the file holds: a manager's draft in Draft
+  // mode, the published view otherwise. A save still on its way lands first.
+  const exportApp = async (appId: string): Promise<string | null> => {
+    const app = appsRef.current.find(a => a.id === appId);
+    try {
+      await saveQueue.current.get(appId);
+      const mode = app ? modeOf(app) : 'published';
+      const bundle = await requestJson<{ view?: { name?: string } }>(
+        `/api/apps/${encodeURIComponent(appId)}/export?mode=${mode}`,
+      );
+      downloadJson(bundle, viewFileName(bundle.view?.name || app?.name || 'view'));
+      return null;
+    } catch (e) {
+      return reasonOf(e);
+    }
+  };
+
+  // The view and its widgets arrive as the importer's drafts, so the library is
+  // read again before the view opens: its new widgets must be registered to draw.
+  const importApp = async (file: File): Promise<ViewImportResult> => {
+    let bundle: unknown;
+    try {
+      bundle = JSON.parse(await file.text());
+    } catch {
+      throw new Error('This file isn’t a view file: it isn’t JSON.');
+    }
+    const result = await requestJson<ViewImportResult>('/api/apps/import', {
+      method: 'POST',
+      body: JSON.stringify(bundle),
+    });
+    await loadCustomWidgets();
+    setChanges(prev => ({ ...prev, created: [...prev.created, result.id] }));
+    await openRoute({ appId: result.id, tabId: null, widgetId: null });
+    return result;
+  };
+
   // Out of the sidebar at once; back in, with the server's reason, if it
   // refuses. The view on screen gives way to the one opened before it, and its
   // address with it, so Back doesn't return to a view that's gone.
@@ -1211,7 +1252,7 @@ export const DashboardProvider: React.FC<{
       variables, setVariable,
       addApp, deleteApp, archiveApp, restoreApp, fetchArchived, archivedView, unopenedView, restoreArchivedView, renameApp, setActiveAppId: selectApp,
       selectTab, addTab, setTabLayout, renameTab, moveTab, removeTab,
-      duplicateApp, addWidget, removeWidget, updateWidget, updateLayout,
+      duplicateApp, exportApp, importApp, addWidget, removeWidget, updateWidget, updateLayout,
       toggleLock, setPinnedAgent, updateAppSpec, canEditApp, canEditLayout,
       modeOf, setAppMode, loadPreflight, publishApp, discardDraft, fetchHistory, revertApp, sharingChanged,
       generateShareLink, generateWidgetShareLink, configModal, openConfigModal, closeConfigModal

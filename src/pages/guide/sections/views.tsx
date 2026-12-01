@@ -107,7 +107,7 @@ const Body = () => (
       head={['Group', 'Items']}
       rows={[
         [<UI key="l">Layout</UI>, <><UI>Cards on a grid</UI> or <UI>Full page</UI>, with a check against the current one, and <UI>Add a tab…</UI> on a view with one tab. Called <UI>This tab</UI> when the view has several tabs, because the choice applies to the tab you are on.</>],
-        [<UI key="v">View</UI>, <><UI>Preview as a viewer</UI> on a view that opens on its own, <UI>View settings…</UI>, and <UI>Lock layout</UI> or <UI>Unlock layout</UI>.</>],
+        [<UI key="v">View</UI>, <><UI>Make a copy</UI>, <UI>Export to file</UI>, <UI>Preview as a viewer</UI> on a view that opens on its own, <UI>View settings…</UI>, and <UI>Lock layout</UI> or <UI>Unlock layout</UI>.</>],
         [<UI key="h">Versions</UI>, <><UI>Version history…</UI> once the view has been published, and <UI>Discard draft…</UI> when it has unpublished changes. Only for people who can manage the view.</>],
       ]}
     />
@@ -297,6 +297,44 @@ const Body = () => (
         <GuideLink to="widgets" anchor="full-screen">Using widgets</GuideLink>.
       </P>
     </Details>
+
+    <H2 id="export-import">Move a view to another app</H2>
+    <P>
+      Each deployed Command Center has its own database, so a view built in one (a development app, say) doesn&rsquo;t
+      appear in another. A view file carries one view and the widgets on it.
+    </P>
+    <Steps>
+      <Step>
+        In the app that has the view, open it and choose <UI>Export to file</UI> in its <UI>⋯</UI> menu. You get a{' '}
+        <Code>.view.json</Code> file holding the view as you see it: your draft if you manage it, otherwise the
+        published version.
+      </Step>
+      <Step>
+        In the other app, click <UI>Import view…</UI> in the sidebar, under <UI>New view</UI>, and choose the file. The
+        view opens as a draft only you can see, and its widgets arrive as your drafts too.
+      </Step>
+      <Step>
+        Share and publish it as you would any view. The <UI>Publish</UI> dialog offers to publish its widgets with it.
+      </Step>
+    </Steps>
+    <List>
+      <li>
+        Importing never changes anything already there. A widget the app already has, with the same code and data
+        source, is reused. A different widget with the same id comes in as a new copy instead.
+      </li>
+      <li>
+        Agents don&rsquo;t travel. A pinned agent stays pinned only if the other app has it and you can use it;
+        otherwise the view opens with the default agent, and you are told.
+      </li>
+      <li>
+        Widgets read data by name, so the people opening the view need access to the same tables in the other
+        workspace.
+      </li>
+      <li>
+        A single widget moves the same way from Widget Studio. To move everything at once, an Administrator can use{' '}
+        <GuideLink to="migration">Moving data to another app</GuideLink>.
+      </li>
+    </List>
 
     <H2 id="view-settings">View settings</H2>
     <P>
@@ -516,6 +554,6 @@ export const section: GuideSection = {
   title: 'Views & layouts',
   summary: 'Pages of widgets: tabs, settings, filters, locking and sharing.',
   icon: LayoutGrid,
-  keywords: 'new view tabs lock unlock layout share link shared with me archived draft publish standalone on its own header more options menu look theme filters settings preview version history discard address url reload back saved in the link',
+  keywords: 'new view export import file move copy another app environment tabs lock unlock layout share link shared with me archived draft publish standalone on its own header more options menu look theme filters settings preview version history discard address url reload back saved in the link',
   Body,
 };

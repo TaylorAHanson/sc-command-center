@@ -371,8 +371,21 @@ that keep the deployment already running intact:
   `custom_widgets.library_rows` and `shape_rows`, so they can't drift apart, and
   the bundle applies the composition rule above (`bundle_rows`). The workspace doesn't
   call it; a standalone app opens with it instead of the whole library.
+- **`GET /api/apps/{id}/export`** and **`POST /api/apps/import`** are a view as
+  a file (`services/view_bundle.py`, whose docstring has the rules). Export is
+  what the caller sees, built from `bundle_rows`, so Can use is enough and it
+  can hand out nothing the view doesn't already lend. Import is open to anyone,
+  like `POST /`, because everything it writes is a new draft the caller owns:
+  it never saves into an existing widget or view, reuses a widget only when the
+  caller can use it and its code and data source match, and keeps a file's id
+  only when this app has no trace of it (retired widget versions included). The
+  widgets go through `custom_widgets.new_draft`, so the safety review applies, and
+  one refusal rolls back the whole import. Grants follow the commit, as for any
+  new object. Agents aren't carried; pins to one the caller can't use here are
+  cleared and reported.
 
-`tests/test_app_spec.py` and `tests/test_apps_routes.py` hold all of the above.
+`tests/test_app_spec.py`, `tests/test_apps_routes.py` and
+`tests/test_view_bundle.py` hold all of the above.
 
 ### Publishing an app (`routes/apps.py`)
 
@@ -941,11 +954,12 @@ to showing the raw verb:
 | Verb | Recorded by | `detail` |
 | --- | --- | --- |
 | `view.create` | `routes/apps.py` `create_app`, `compose_app` | compose: `tabs`, `composed` |
+| `view.export` / `view.import` | `export_app` / `import_app` | export: `widgets`; import: `from` (the exporting app's environment), `widgets_created`, `widgets_reused` |
 | `view.publish` | `publish_app` | `version`, `with` (widgets and agents published alongside) |
 | `view.discard` / `view.revert` | `discard_draft` (only if a draft existed) / `revert_app` | revert: `version` |
 | `view.archive` / `view.restore` / `view.delete` | `archive_app` / `restore_app` / `delete_app`; the archive sweep records `view.archive` as `system` | sweep: `reason: unused`, `days`, `last_used`; restore: `widgets` (restored with it) |
 | `widget.archive` / `widget.restore` | `archive_widget` / `restore_widget`; the sweep (as `system`); `restore_app` for widgets restored with their view | `reason`, `days`, `last_used`; `via: view` |
-| `widget.create` | `routes/custom_widgets.py` `create_custom_widget` (new widgets only) | — |
+| `widget.create` | `routes/custom_widgets.py` `create_custom_widget` (new widgets only); `import_app` for each widget an import creates | import: `imported` |
 | `widget.publish` / `widget.revert` | `publish_widget` / `revert_widget` | `version` |
 | `widget.discard` / `widget.delete` | `discard_widget_draft` (only if a draft existed) / `delete_custom_widget` | — |
 | `widget.certify` | `certify_widget` | `version`, `certified` |
@@ -2097,7 +2111,8 @@ PYTHONPATH=server .venv/bin/python tests/test_content_archive.py      # 28 passe
 PYTHONPATH=server .venv/bin/python tests/test_app_spec.py             # 44 passed
 PYTHONPATH=server .venv/bin/python tests/test_app_links.py            # 8 passed
 PYTHONPATH=server .venv/bin/python tests/test_look_helper.py          # 7 passed
-PYTHONPATH=server .venv/bin/python tests/test_apps_routes.py          # 55 passed
+PYTHONPATH=server .venv/bin/python tests/test_apps_routes.py          # 59 passed
+PYTHONPATH=server .venv/bin/python tests/test_view_bundle.py          # 15 passed
 PYTHONPATH=server .venv/bin/python tests/test_apps_list.py            # 15 passed
 PYTHONPATH=server .venv/bin/python tests/test_sql_rows.py             # 26 passed
 .venv/bin/python tests/test_file_extract.py                           # 22 passed
