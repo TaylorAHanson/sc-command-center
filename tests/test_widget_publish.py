@@ -324,6 +324,27 @@ def test_a_new_widget_is_a_draft_its_creator_manages():
         assert [(r["id"], r["is_draft"], r["is_latest"]) for r in rows] == [(out["id"], True, True)]
 
 
+def test_a_widget_started_from_a_studio_link_says_so_once():
+    link = {"app": "atlas", "asset": "main.sc.demand_mv"}
+    enabled = cw.studio_links.enabled
+    cw.studio_links.enabled = lambda: True
+    try:
+        with World() as world:
+            new = cw.create_custom_widget({"name": "Stock", "tsx_code": "x", "from_link": link}, w=None)["id"]
+            assert world.activity[-1] == ("ana@example.com", "widget.create", "widget", new,
+                                          {"via": "link", "from_app": "atlas", "asset": "main.sc.demand_mv"})
+            assert "from_link" not in world.db["drafts"][("widget", new)]["payload"]
+            # A later save of the same widget is not a create, whatever it claims.
+            cw.create_custom_widget({"id": new, "name": "Stock", "tsx_code": "y", "from_link": link}, w=None)
+            assert len(world.activity) == 1
+            # A claim the link could never have made credits nothing.
+            other = cw.create_custom_widget(
+                {"name": "B", "tsx_code": "x", "from_link": {"app": "atlas", "asset": "a.b.c; drop"}}, w=None)["id"]
+            assert world.activity[-1] == ("ana@example.com", "widget.create", "widget", other, None)
+    finally:
+        cw.studio_links.enabled = enabled
+
+
 def test_someone_else_never_sees_another_persons_draft():
     with World() as world:
         new = cw.create_custom_widget({"name": "Stock", "tsx_code": "x"}, w=None)["id"]

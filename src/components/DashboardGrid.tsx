@@ -557,12 +557,16 @@ export const DashboardGrid: React.FC = () => {
                   version={def.version}
                   latestVersion={def.latestVersion}
                   availableVersions={def.availableVersions}
+                  isDraft={def.isDraft}
                   helpText={def.helpText}
-                  onChangeVersion={isReadOnly ? undefined : (version: number) => {
-                    updateWidget(appId, tabId, widget.i, {
-                      props: { ...widget.props, _version: version }
-                    });
+                  onChangeVersion={isReadOnly ? undefined : (version: number | null) => {
+                    // Latest (null) removes the pin, so the card follows each new publish.
+                    const props = { ...(widget.props || {}) };
+                    if (version === null) delete props._version;
+                    else props._version = version;
+                    updateWidget(appId, tabId, widget.i, { props });
                   }}
+                  pinnedVersion={widget.props?._version ?? null}
                   customActions={customActions}
                   look={cardLook}
                   isFullscreen={fullscreenWidget?.id === widget.i}

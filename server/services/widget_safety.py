@@ -79,6 +79,17 @@ def _in_workspace(host: str, pattern: str) -> bool:
     return bool(_APP_NAME.match(host[: -len(tail)]))
 
 
+def host_in_app_list(host: str, app_hosts: Iterable[str]) -> bool:
+    """Whether `host` is one of `app_hosts`: an exact app, or an app in a listed workspace."""
+    name = (host or "").lower()
+    if not name:
+        return False
+    listed = frozenset(h.lower() for h in app_hosts)
+    if name in listed:
+        return True
+    return any(p.startswith("*-") and _in_workspace(name, p) for p in listed)
+
+
 def host_is_allowed(host: str, app_hosts: Optional[Iterable[str]] = None) -> bool:
     """Whether an absolute-URL host may appear in stored widget code."""
     name = (host or "").lower()
@@ -86,10 +97,7 @@ def host_is_allowed(host: str, app_hosts: Optional[Iterable[str]] = None) -> boo
         return False
     if name in ALLOWED_HOSTS:
         return True
-    approved = _resolve(app_hosts)
-    if name in approved:
-        return True
-    return any(p.startswith("*-") and _in_workspace(name, p) for p in approved)
+    return host_in_app_list(name, _resolve(app_hosts))
 
 
 def csp_app_hosts(app_hosts: Optional[Iterable[str]] = None) -> List[str]:

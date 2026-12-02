@@ -129,6 +129,23 @@ export const getPopularityScores = async (): Promise<Record<string, number>> => 
     }
 };
 
+/**
+ * Whether Widget Studio may offer `url` as the way back to the app whose link
+ * opened it (src/studioLink.ts). The server checks the host against the admin's
+ * list; any failure is a no, which only hides the link.
+ */
+export const isStudioBackLinkAllowed = async (url: string): Promise<boolean> => {
+    try {
+        const response = await fetch(`${API_BASE}/studio-links/back?url=${encodeURIComponent(url)}`);
+        if (!response.ok) return false;
+        const body = await response.json();
+        return body?.allowed === true;
+    } catch (error) {
+        console.error('Error checking a studio back link:', error);
+        return false;
+    }
+};
+
 export interface ActionLogPayload {
     widget_id: string;
     widget_name: string;

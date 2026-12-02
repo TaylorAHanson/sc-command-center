@@ -89,6 +89,20 @@ const Body = () => (
       </Step>
     </Steps>
 
+    <H2 id="from-another-app">Start from another app</H2>
+    <P>
+      A data catalog app can offer <UI>Create widget in Command Center</UI> on a table, view or metric view. It opens
+      Widget Studio in a new tab with a request about that data already in the message box, and a note saying which
+      app it came from. Nothing is sent until you read the request, change it if you like, and press send; the agent
+      then looks at the data as you, so you only see what you could already read.
+    </P>
+    <P>
+      If you already had a widget open, it stays open and the request would change it. Click <UI>Reset</UI> first to
+      start a new widget instead; the request stays in the box. When an administrator has listed the app, the note
+      also has a <UI>View in</UI> link back to where you started. An administrator turns this on under{' '}
+      <GuideLink to="settings" anchor="reach">Settings</GuideLink>.
+    </P>
+
     <H2 id="configure">Configure the widget</H2>
     <P>
       Everything about the widget itself, apart from its code, is on the <UI>Configuration</UI> tab.
@@ -580,6 +594,6 @@ export const section: GuideSection = {
   title: 'Widget Studio',
   summary: 'Build a widget by describing it, then save, share and publish it.',
   icon: Code,
-  keywords: 'create widget build generate code tsx data source sql legacy query api preview agent page card configuration executable action email send link settings saved in the link',
+  keywords: 'create widget build generate code tsx data source sql legacy query api preview agent page card configuration executable action email send link settings saved in the link catalog another app create widget in command center',
   Body,
 };

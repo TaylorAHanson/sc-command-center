@@ -26,6 +26,8 @@
 
 ### Added
 
+- **Follow the latest widget version.** A card's version box starts on **Latest**, which picks up each new publish; choose a number to pin it, and **Latest** to follow again.
+- **Start a widget from a data catalog.** With **Open Widget Studio from other apps' links** on in Admin Panel → Settings, a catalog's **Create widget in Command Center** button opens Widget Studio with a request ready to send.
 - **Move a view to another app.** **Export to file** in a view's **⋯** menu downloads it with its widgets; **Import view…** in the sidebar opens it as your own draft.
 - **Discover.** **Browse views** opens a page to search every view you can open, browse rails such as Featured and Popular this month, and filter by domain or owner.
 - **Search by meaning.** With hybrid search on (Admin Panel → Settings → **Search**), Discover finds views by what they're about, so "late shipments" finds "Delayed deliveries".
@@ -72,6 +74,8 @@
 - **A link that can't open says why.** A view that isn't shared with you, or didn't load, shows a message with **Try again** instead of the Welcome panel.
 - **Action Logs times are in your time zone.** Timestamps match the Activity tab instead of being shown hours off.
 - **Only Administrators can read Action Logs.** The app refuses the action log to everyone else; everyone's actions are still recorded.
+- **Pinned widget versions hold in a view's draft.** A card pinned to a version shows it even while you have unpublished widget changes.
+- **Discard draft in Widget Studio updates the bar.** After discarding, the bar shows **Published** at once instead of still offering **Publish** and **Discard draft**.
 
 ## 2.0.1 — 2026-11-11
 

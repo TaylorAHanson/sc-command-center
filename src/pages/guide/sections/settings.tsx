@@ -2,7 +2,7 @@
 import { Settings } from 'lucide-react';
 import type { GuideSection } from '../types';
 import {
-  Callout, Card, Cards, Code, Details, GuideLink, H2, Lead, List, Needs, OpenLink, P, Shot, Step, Steps, Table, UI,
+  Callout, Card, Cards, Code, Details, GuideLink, H2, H3, Lead, List, Needs, OpenLink, P, Shot, Step, Steps, Table, UI,
 } from '../kit';
 
 const Snippet = ({ children }: { children: string }) => (
@@ -423,6 +423,53 @@ const Body = () => (
       Some servers, Atlassian among them, also need each person to sign in once under <UI>AI Gateway → MCPs</UI>;
       until they do, Agent Studio tells them so.
     </P>
+    <P>
+      <strong><UI>Open Widget Studio from other apps&apos; links</UI></strong> starts off. Turn it on to let a data
+      catalog app&apos;s <UI>Create widget in Command Center</UI> button open Widget Studio with a request about one table,
+      view or metric view in the message box. Only names travel in the link, never data, and nothing is sent until
+      the person presses send. <strong><UI>Apps whose links may offer a way back</UI></strong> is empty to start with
+      and takes entries like the list above: a link from a listed app also shows a <UI>View in</UI> link back to it.
+      Links from other apps still open the studio, without that link. See{' '}
+      <GuideLink to="widget-studio" anchor="from-another-app">Start from another app</GuideLink>.
+    </P>
+
+    <H3 id="catalog-per-environment">List the catalog app in each environment</H3>
+    <P>
+      Each Command Center deployment (dev, stage, prod) is its own app with its own settings, so set both switches in
+      each one. List only the catalog app that sends links to that deployment, which is usually the catalog&apos;s
+      own deployment for the same environment:
+    </P>
+    <Table
+      head={['On this Command Center', 'List under Apps whose links may offer a way back']}
+      rows={[
+        ['Dev', <>The catalog&apos;s dev app, such as <Code>catalog-dev-1234567890.aws.databricksapps.com</Code></>],
+        ['Stage', <>The catalog&apos;s stage app, such as <Code>catalog-stage-1234567890.aws.databricksapps.com</Code></>],
+        ['Prod', <>The catalog&apos;s prod app, such as <Code>catalog-prod-1234567890.aws.databricksapps.com</Code></>],
+      ]}
+    />
+    <Steps>
+      <Step title="Find the catalog's address">
+        Open the catalog app in that environment and copy its address from the browser. Or ask the Databricks CLI, with
+        the profile for the catalog&apos;s workspace: <Code>databricks apps get &lt;catalog-app-name&gt; --profile
+        &lt;profile&gt;</Code> prints it as <Code>url</Code>.
+      </Step>
+      <Step title="Add it here">
+        Paste it into <UI>Apps whose links may offer a way back</UI>, one per line, and save; the address is reduced
+        to its host. If several catalog apps in one workspace send links, one{' '}
+        <Code>*-&lt;workspace-id&gt;.&lt;region&gt;.databricksapps.com</Code> line covers them all, but so does it cover
+        every other app in that workspace.
+      </Step>
+      <Step title="Check it">
+        Use the catalog&apos;s <UI>Create widget in Command Center</UI> button. The note above the message box should
+        end in <UI>View in</UI> and the catalog&apos;s name. Without it, the host isn&apos;t listed, or the
+        catalog&apos;s address isn&apos;t https.
+      </Step>
+    </Steps>
+    <P>
+      Don&apos;t list another environment&apos;s catalog. Its links would get a way back too, and someone could move
+      between dev and prod without noticing. A Data Migration that copies <UI>Deployment settings</UI> brings this list with it
+      where the target has not set one, so check it after copying between environments.
+    </P>
 
     <H2 id="privacy">Retention and what the assistant sees</H2>
     <List>
@@ -514,6 +561,6 @@ export const section: GuideSection = {
   title: 'Settings & models',
   summary: 'Choose models, limits and what the assistant may reach.',
   icon: Settings,
-  keywords: 'setup background jobs not set up model genie sql retention csp content security policy certified limit timeout tokens row limit ai gateway endpoint mcp servers jira atlassian confluence email ses amazon aws secret from address recipients domains scheduling schedule oauth client id app connection redirect url refresh token connect reconnect token vault key search hybrid keyword basic bm25 embedding vector lakebase search mode',
+  keywords: 'setup background jobs not set up model genie sql retention csp content security policy certified limit timeout tokens row limit ai gateway endpoint mcp servers jira atlassian confluence email ses amazon aws secret from address recipients domains scheduling schedule oauth client id app connection redirect url refresh token connect reconnect token vault key search hybrid keyword basic bm25 embedding vector lakebase search mode studio links other apps catalog way back view in hosts environment',
   Body,
 };

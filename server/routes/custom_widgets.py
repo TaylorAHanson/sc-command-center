@@ -31,7 +31,7 @@ from database import get_db_connection
 from middleware.auth import get_db_client
 from routes.roles import _get_current_username
 from services import access, drafts
-from services import activity, content_archive
+from services import activity, content_archive, studio_links
 from services.creator_stats import is_person, unowned_sql
 
 router = APIRouter()
@@ -626,7 +626,10 @@ def create_custom_widget(widget: dict, w: WorkspaceClient = Depends(get_db_clien
             access.grant_owner(WIDGET, widget_id, created_by)
         except Exception:  # noqa: BLE001
             logging.exception("Could not give %s Can manage on new widget %s", created_by, widget_id)
-        activity.record(who.username, "widget.create", WIDGET, widget_id)
+        # A studio opened by another app's link says so on its first save, so the
+        # link's use can be counted (services/studio_links.py).
+        activity.record(who.username, "widget.create", WIDGET, widget_id,
+                        studio_links.link_origin(widget.get("from_link")))
     return {"status": "success", "id": widget_id, "created_by": payload["created_by"], "state": state}
 
 

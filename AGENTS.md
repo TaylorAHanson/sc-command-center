@@ -58,7 +58,7 @@ the venv interpreter to run them all: the file-parsing tests need pandas, openpy
 pypdf and python-docx. `server/AGENTS.md` lists each file with its expected count.
 The TypeScript tests, `tests/link_state.test.ts`, `tests/linked_place.test.ts`, `tests/schedules.test.ts`,
 `tests/discover_route.test.ts`, `tests/discover_page.test.ts`,
-`tests/working_set.test.ts` and `tests/action_logs.test.ts`, run under Node
+`tests/working_set.test.ts`, `tests/action_logs.test.ts` and `tests/studio_link.test.ts`, run under Node
 instead; see the end of `src/AGENTS.md`.
 
 ## Layout
@@ -105,7 +105,9 @@ server/                 FastAPI gateway — see server/AGENTS.md
                        working_set.py (the sidebar's light list,
                        GET /api/apps/), content_archive.py
                        (archiving views and widgets, and the
-                       sweep that archives what nobody uses)
+                       sweep that archives what nobody uses),
+                       studio_links.py (links from other apps that
+                       open Widget Studio with a request filled in)
   middleware/auth.py    OBO token extraction and WorkspaceClient factories
   config/               Static config + settings.py (env var reads)
 src/                    React SPA — see src/AGENTS.md

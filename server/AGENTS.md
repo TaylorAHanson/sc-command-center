@@ -48,7 +48,8 @@ Mounted prefixes (`main.py`): `/api/widgets`, `/api/actions`, `/api/genie`,
 `/api/taxonomy`, `/api/settings`, `/api/databricks`, `/api/agent` (proxy),
 `/api/agent/widget`, `/api/agent/studio`, `/api/agent/uploads`,
 `/api/conversations`, `/api/migration`, `/api/capabilities`, `/api/discover`,
-plus `/api` for n8n and Tableau.
+`/api/studio-links` (see *Links from other apps* below), plus `/api` for n8n
+and Tableau.
 `/api/oauth` is the token vault's connect flow (see *Token vault*), and
 `/api/schedules` is scheduled reports and actions (see *Scheduler*).
 Interactive docs are at `/api/docs`.
@@ -959,7 +960,7 @@ to showing the raw verb:
 | `view.discard` / `view.revert` | `discard_draft` (only if a draft existed) / `revert_app` | revert: `version` |
 | `view.archive` / `view.restore` / `view.delete` | `archive_app` / `restore_app` / `delete_app`; the archive sweep records `view.archive` as `system` | sweep: `reason: unused`, `days`, `last_used`; restore: `widgets` (restored with it) |
 | `widget.archive` / `widget.restore` | `archive_widget` / `restore_widget`; the sweep (as `system`); `restore_app` for widgets restored with their view | `reason`, `days`, `last_used`; `via: view` |
-| `widget.create` | `routes/custom_widgets.py` `create_custom_widget` (new widgets only); `import_app` for each widget an import creates | import: `imported` |
+| `widget.create` | `routes/custom_widgets.py` `create_custom_widget` (new widgets only); `import_app` for each widget an import creates | import: `imported`; first saved from a studio link: `via: link`, `from_app`, `asset` |
 | `widget.publish` / `widget.revert` | `publish_widget` / `revert_widget` | `version` |
 | `widget.discard` / `widget.delete` | `discard_widget_draft` (only if a draft existed) / `delete_custom_widget` | — |
 | `widget.certify` | `certify_widget` | `version`, `certified` |
@@ -1024,6 +1025,21 @@ which deletes from `activity_events` only, `PURGE_BATCH` rows per statement and
 at most `PURGE_MAX_BATCHES` per run, committing each so a large backlog never
 holds one long lock. `action_logs` is the audit trail of what widgets changed
 and is never purged here.
+
+### Links from other apps (`services/studio_links.py`, `routes/studio_links.py`)
+
+A catalog app's **Create widget in Command Center** button is a plain link,
+`?studio=new&src=…&asset=…&kind=…&domain=…&domain_name=…&back=…`, parsed and
+checked by `src/studioLink.ts`; nothing crosses between the two servers. Off
+until `studio_links_enabled` is on (the `studio_links` capability).
+`GET /api/studio-links/back?url=` says whether the studio may show the link's
+`back` as **View in …**: https to a host on `studio_link_back_hosts` (matched
+by `widget_safety.host_in_app_list`, so a `*-<workspace-id>…` entry covers a
+workspace), or localhost when `APP_ENVIRONMENT=local`. A widget's first save
+from such a studio sends `from_link: {app, asset}`; `link_origin` re-checks both
+against the browser's shapes and adds them to `widget.create` as `from_app` and
+`asset`. Not `source`, which `clean_detail` drops as a content key.
+`tests/test_studio_links.py` keeps the Python and TypeScript patterns in step.
 
 ### The Action Logs tab (`services/action_log_query.py`, `routes/actions.py`)
 
@@ -2127,7 +2143,7 @@ PYTHONPATH=server .venv/bin/python tests/test_access.py               # 21 passe
 PYTHONPATH=server .venv/bin/python tests/test_drafts.py               # 16 passed
 PYTHONPATH=server .venv/bin/python tests/test_access_migration.py     # 34 passed
 PYTHONPATH=server .venv/bin/python tests/test_consolidation.py        # 29 passed
-PYTHONPATH=server .venv/bin/python tests/test_widget_publish.py       # 31 passed
+PYTHONPATH=server .venv/bin/python tests/test_widget_publish.py       # 32 passed
 PYTHONPATH=server .venv/bin/python tests/test_widget_safety.py        # 38 passed
 PYTHONPATH=server .venv/bin/python tests/test_background.py           # 9 passed
 PYTHONPATH=server .venv/bin/python tests/test_capabilities.py         # 7 passed
@@ -2146,6 +2162,7 @@ PYTHONPATH=server .venv/bin/python tests/test_schedule_routes.py      # 35 passe
 PYTHONPATH=server .venv/bin/python tests/test_view_catalog.py         # 38 passed
 PYTHONPATH=server .venv/bin/python tests/test_view_signals.py         # 14 passed
 PYTHONPATH=server .venv/bin/python tests/test_discover_routes.py      # 9 passed
+PYTHONPATH=server .venv/bin/python tests/test_studio_links.py         # 10 passed
 ```
 
 `test_file_extract.py` and `test_upload_tools.py` need the venv interpreter, not

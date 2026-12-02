@@ -461,8 +461,13 @@ pages, or buttons that perform an action.
   shows only its title and full-screen, plus copy link; on its own, not even
   that. Long titles are cut short with "…"; hover for the whole name.
 - Widgets with more than one published version have a version picker in the
-  header, so whoever manages a view can pin an older version on it. Saving a
-  widget's settings keeps that pin.
+  header. **Latest (vN)**, where a card starts, follows each new publish; picking
+  a number pins the card to that version until someone picks **Latest** again.
+  A blue dot ("Update available") means the card is pinned behind the newest
+  version. Saving a widget's settings keeps the pin. A pinned card shows its
+  version in the view's draft too, even when its manager has unpublished changes
+  to the widget; a card on Latest shows those changes there and reads **Latest
+  (your draft)**.
 - **Who sees a widget on a view.** Anyone who can use a published view sees the
   widgets on it — each at its latest published version, or the version the card
   pins — without needing the widget shared with them separately. A widget placed
@@ -693,6 +698,24 @@ agent is working. The right-hand header holds the tabs, then **History**,
 
 A widget can also be exported to a JSON file and imported elsewhere, which is
 how widgets move between disconnected deployments.
+
+**Starting from another app.** A data catalog app can offer **Create widget in
+Command Center** on a table, view or metric view. It opens Widget Studio in a new
+tab with a request about that asset already in the message box and a note naming
+the app. Nothing is sent until the person presses send, and the agent reads the
+data as them. A widget already open stays open (the request would change it);
+**Reset** first to start a new one, and the request stays in the box. A **View
+in** link back appears only for apps an administrator listed. It is off until an
+administrator turns on **Open Widget Studio from other apps' links** in Admin
+Panel → Settings, with **Apps whose links may offer a way back** beside it.
+Each deployment (dev, stage, prod) has its own settings, so an administrator sets
+both in each and lists only the catalog app for that same environment: its host,
+or its address pasted in, which they can copy from the catalog's address bar or
+read as `url` from `databricks apps get <app-name>`. A Data Migration that copies
+deployment settings brings the list along where the target had none. A widget
+first saved in a studio opened this way shows in Admin Panel → Activity as
+**Created a widget** with "via link", the app and the asset, which is how an
+administrator sees how often the button turns into a widget.
 
 The rest of the studio is covered in *Widget Studio: configuration and data*
 (the Configuration tab, data sources, row limits and parameters), *Widget

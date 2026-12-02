@@ -138,6 +138,11 @@ async def startup_event():
     from services import email_service
     capabilities.register("email", "Email", email_service.capability)
 
+    # Links from other apps that open Widget Studio with a request filled in;
+    # off until an admin turns them on (services/studio_links.py).
+    from services import studio_links
+    capabilities.register("studio_links", "Widget Studio links from other apps", studio_links.capability)
+
     # Scheduling: the token vault (services/token_vault.py) and the scheduler that
     # runs as each owner through it (services/scheduler.py). Guarded because anything
     # raised here stops the whole app, and a broken vault should cost scheduling only.
@@ -346,6 +351,7 @@ from routes import discover
 from routes import email as email_routes
 from routes import oauth
 from routes import schedules
+from routes import studio_links as studio_links_routes
 app.include_router(custom_widgets.router, prefix="/api/widgets", tags=["custom_widgets"])
 app.include_router(widget_studio.router, prefix="/api/agent/widget", tags=["widget_studio"])
 app.include_router(agent_studio_profiles.router, prefix="/api/agent/studio", tags=["agent_studio_profiles"])
@@ -368,6 +374,7 @@ app.include_router(email_routes.router, prefix="/api/email", tags=["email"])
 app.include_router(oauth.router, prefix="/api/oauth", tags=["oauth"])
 app.include_router(schedules.router, prefix="/api/schedules", tags=["schedules"])
 app.include_router(discover.router, prefix="/api/discover", tags=["discover"])
+app.include_router(studio_links_routes.router, prefix="/api/studio-links", tags=["studio_links"])
 
 
 # Serve Frontend

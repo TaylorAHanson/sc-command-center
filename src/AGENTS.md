@@ -363,6 +363,15 @@ Two behaviors there are easy to break by accident:
   workspace. A session saved under the old key isn't read, so unsaved studio work
   from before the upgrade isn't restored. That is accepted: the session lives in
   `sessionStorage`, so it only ever outlived a reload in the same tab.
+- **A link from another app fills the composer and never sends it.**
+  `studioLink.ts` reads `?studio=new…` once in `main.tsx` and strips it; Layout
+  opens the studio with it as `seed` only when the `studio_links` capability is
+  on, and remounts the studio (`key`) so the seed is read once. Every value is
+  checked there, and the prompt is built from the checked values alone. Work
+  already open stays open. `seedOriginRef` credits the link on a new widget's
+  first save (`from_link`, for the Activity tab), but not when the studio
+  already held work, and it is cleared by that save, by opening another widget
+  and by importing a file; Reset credits it again while the notice is up.
 
 Category and domain come from `/api/taxonomy/*`. A failed load keeps the previous
 values and shows a retry rather than falling back to an empty list — an empty
@@ -654,12 +663,21 @@ lie everywhere except where it was built. `npm run dev` assumes `local`.
     appears with two or more tabs; a one-tab app gets **Add tab** in Layout's
     header instead, so a plain view looks the way it always did.
   - **`resolveWidget(type, version, draftMode)` picks the widget to draw.** The
-    grid, a page tab and the assistant's dashboard context all go through it: in
-    draft mode a manager's draft of the widget first, then the version a card pins
-    (`props._version`), then the latest published. Nothing found means "Not
-    published yet" on the canvas, never a fallback to another version; reading
-    `widgetRegistry[type]` directly would show a viewer a manager's draft, or
-    ignore a pin.
+    grid, a page tab and the assistant's dashboard context all go through it: the
+    version a card pins (`props._version`) first, then in draft mode a manager's
+    draft of the widget, then the latest published. The pin wins because a view's
+    draft previews what publishing it shows, and a pinned card keeps its pin when
+    the widget's draft is published; with the draft first, a pin was hidden and
+    the card's version picker saved choices that changed nothing. `BaseWidget`'s
+    picker takes the pin as `pinnedVersion` and offers **Latest** first:
+    `onChangeVersion(null)` deletes `_version` (the card follows new publishes),
+    a number sets it. Unpinned and pinned-to-the-newest used to look the same, so
+    a card could never go back to following. A card showing a draft passes
+    `isDraft` (the draft's version is 0), and Latest then reads "your draft".
+    "Update available" shows only for a card pinned behind the newest. Nothing found means
+    "Not published yet" on the canvas, never a fallback to another version;
+    reading `widgetRegistry[type]` directly would show a viewer a manager's draft,
+    or ignore a pin.
   - **`canEditLayout(app)` is the one edit rule for a canvas and its tabs**:
     the app's `access` is `MANAGE`, you are looking at its draft, and it is
     neither standalone nor locked. Tabs inherit it rather than getting one of
@@ -992,7 +1010,7 @@ Run `npm run lint` before finishing; `npm run build` type-checks via `tsc -b`
 and is the real gate, since dev mode won't surface every type error.
 
 `linkState.ts`, `linkedPlace.ts`, `schedules.ts`, `discoverRoute.ts`, `discoverPage.ts`,
-`workingSet.ts` and `actionLogs.ts` have their own tests, run with Node 22.6
+`workingSet.ts`, `actionLogs.ts` and `studioLink.ts` have their own tests, run with Node 22.6
 or later and nothing to install:
 
 ```
@@ -1003,6 +1021,7 @@ node --experimental-strip-types tests/discover_route.test.ts  # 6 passed
 node --experimental-strip-types tests/discover_page.test.ts   # 20 passed
 node --experimental-strip-types tests/working_set.test.ts     # 25 passed
 node --experimental-strip-types tests/action_logs.test.ts     # 9 passed
+node --experimental-strip-types tests/studio_link.test.ts     # 10 passed
 ```
 
 Each imports its module directly, so keep them free of React, of runtime

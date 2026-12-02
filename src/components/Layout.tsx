@@ -31,6 +31,7 @@ import { appHash, appRef, isStandalone, linkTab, parseAppRoute, tabIdOf } from '
 import { useShell } from '../shell';
 import { isAvailable, useCapabilities } from '../capabilities';
 import { OAuthOutcomeToast, ScheduleBanner } from './ScheduleNotices';
+import { clearStudioLink, pendingStudioLink, type StudioLink } from '../studioLink';
 
 // The full-page screens load when they are opened. Together they are most of the
 // app's code — the editor, the markdown renderer, the admin tables — and a session
@@ -161,7 +162,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [currentPage, setCurrentPage] = useState<string | null>(() => pageOf(window.location.hash));
   // Pages that take over the full screen (no header, no agent drawer).
   const isFullScreenStudio = currentPage === 'studio' || currentPage === 'agent-studio';
-  const schedulingOn = isAvailable(useCapabilities(), 'scheduling');
+  const capabilities = useCapabilities();
+  const schedulingOn = isAvailable(capabilities, 'scheduling');
   const {
     apps, sidebar, sidebarStatus, isFavorite, toggleFavorite, opening, openHome,
     activeAppId, activeApp, activeAppTab, openRoute, addApp, deleteApp, archiveApp, restoreApp, fetchArchived, renameApp,
@@ -215,11 +217,38 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [welcomeSpot, setWelcomeSpot] = useState<WelcomeSpot | null>(null);
   const [editWidgetId, setEditWidgetId] = useState<string | null>(null);
   const [cloneWidgetId, setCloneWidgetId] = useState<string | null>(null);
+  // A link from another app asking for a widget over one asset (studioLink.ts).
+  // Decided once, as soon as the capabilities say whether links are switched on;
+  // off, the link is dropped. Adjusted during render rather than in an effect, so
+  // the studio opens already holding it.
+  const [studioSeed, setStudioSeed] = useState<StudioLink | null>(null);
+  const [studioLinkDecided, setStudioLinkDecided] = useState(() => pendingStudioLink() === null);
+  // A link that opened the studio skips the first-run welcome, as a view link
+  // does; one ignored because links are off leaves the welcome as it was. The
+  // welcome waits for that decision, so it can't flash up first.
+  const [openedWithStudioLink, setOpenedWithStudioLink] = useState(false);
+  if (!studioLinkDecided && capabilities) {
+    setStudioLinkDecided(true);
+    const link = pendingStudioLink();
+    if (link && isAvailable(capabilities, 'studio_links')) {
+      setOpenedWithStudioLink(true);
+      setEditWidgetId(null);
+      setCloneWidgetId(null);
+      setStudioSeed(link);
+      setCurrentPage('studio');
+    }
+  }
+  // Leaving the studio by any route ends the link's turn, so reopening it later starts clean.
+  if (studioSeed && studioLinkDecided && currentPage !== 'studio') {
+    clearStudioLink();
+    setStudioSeed(null);
+  }
   const workspaceTools = React.useMemo<WorkspaceTools>(() => ({
     openLibrary: () => setTrayOpen(true),
     editWidget: (id: string) => {
       setEditWidgetId(id);
       setCloneWidgetId(null);
+      setStudioSeed(null);
       setCurrentPage('studio');
     },
   }), []);
@@ -382,7 +411,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   // With no view open there is nothing under the panel, so it stays as the page
   // until one is: someone new, or someone who has opened nothing yet and made nothing.
-  const welcomeFirstRun = !welcomeSeen && !openedWithLink && sidebarStatus === 'ready' && sidebar.mineTotal === 0;
+  const welcomeFirstRun = !welcomeSeen && !openedWithLink && studioLinkDecided && !openedWithStudioLink && sidebarStatus === 'ready' && sidebar.mineTotal === 0;
   // A link to an archived view says so, in place of the view, until something else opens.
   const [archivedDismissed, setArchivedDismissed] = useState<string | null>(null);
   const archivedHere = currentPage === null && !activeApp && !opening && archivedView
@@ -786,7 +815,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <AdminPage onNavigate={(page) => setCurrentPage(page)} />
               </WorkspaceToolsContext.Provider>
             )}
-            {currentPage === 'studio' && <WidgetStudio editWidgetId={editWidgetId} cloneWidgetId={cloneWidgetId} onClose={() => { setCurrentPage(null); setEditWidgetId(null); setCloneWidgetId(null); }} />}
+            {currentPage === 'studio' && <WidgetStudio key={studioSeed ? 'from-link' : 'studio'} editWidgetId={editWidgetId} cloneWidgetId={cloneWidgetId} seed={studioSeed} onClose={() => { setCurrentPage(null); setEditWidgetId(null); setCloneWidgetId(null); setStudioSeed(null); }} />}
             {currentPage === 'agent-studio' && <AgentStudio />}
             </React.Suspense>
           </main>

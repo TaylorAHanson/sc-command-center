@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { Terminal, Code, Eye, RefreshCw, Save, AlertCircle, AlertTriangle, Check, Settings, Plus, Trash2, Download, Upload, History, RotateCcw, X, Paperclip, Camera, Sliders, Loader2, Wrench, Lightbulb, MoreHorizontal, Eraser, Share2, ShieldCheck, Archive, ArchiveRestore } from 'lucide-react';
+import { Terminal, Code, Eye, RefreshCw, Save, AlertCircle, AlertTriangle, Check, Settings, Plus, Trash2, Download, Upload, History, RotateCcw, X, Paperclip, Camera, Sliders, Loader2, Wrench, Lightbulb, MoreHorizontal, Eraser, Share2, ShieldCheck, Archive, ArchiveRestore, ExternalLink } from 'lucide-react';
 import { toBlob, toPng } from 'html-to-image';
 import { loadCustomWidgets, getWidgetDomains, useWidgetRegistry, widgetRegistry } from '../widgetRegistry';
 import type { ArchiveMarker, ConfigField } from '../widgetRegistry';
@@ -15,7 +15,7 @@ import { ThinkingDisclosure } from '../components/ThinkingDisclosure';
 import { SendStopButton } from '../components/SendStopButton';
 import { DraftBar, ShareDialog, type DraftMode } from '../components/sharing';
 import type { Level, PublishState } from '../sharing';
-import { archiveWidget, certifyWidget, discardWidgetDraft, fetchWidgetDraft, publishWidget, restoreWidget } from '../api';
+import { archiveWidget, certifyWidget, discardWidgetDraft, fetchWidgetDraft, isStudioBackLinkAllowed, publishWidget, restoreWidget } from '../api';
 import { WidgetDiagnostics } from '../components/WidgetDiagnostics';
 import type { RuntimeStatus } from '../components/WidgetDiagnostics';
 import { RuntimeRecorder, formatRuntimeEntry } from '../widgetRuntime';
@@ -32,12 +32,15 @@ import { loadFontsNamedIn } from '../fonts';
 import { PagePreview } from '../components/PagePreview';
 import { PAGE_WIDTHS, standInLink, usePreviewApp, type PageWidth } from '../components/pagePreviewApp';
 import remarkGfm from 'remark-gfm';
+import { seedPrompt, type StudioLink } from '../studioLink';
 
 const DARK_CHAT_MARKDOWN: Components = { img: DarkChatImage };
 
 interface WidgetStudioProps {
     editWidgetId?: string | null;
     cloneWidgetId?: string | null;
+    /** A link from another app asking for a widget over one asset (src/studioLink.ts). */
+    seed?: StudioLink | null;
     onClose?: () => void;
 }
 
@@ -595,7 +598,7 @@ const withDataSourceField = (schema: ConfigField[]): ConfigField[] =>
     schema.some(f => f.key === DATA_SOURCE_FIELD.key) ? schema : [DATA_SOURCE_FIELD, ...schema];
 
 // Basic skeleton for the page
-export const WidgetStudio: React.FC<WidgetStudioProps> = ({ editWidgetId, cloneWidgetId, onClose }) => {
+export const WidgetStudio: React.FC<WidgetStudioProps> = ({ editWidgetId, cloneWidgetId, seed, onClose }) => {
     // Helper to genericize session storage retrieval
     const getSessionState = () => {
         const stored = sessionStorage.getItem(studioSessionKey());
@@ -613,11 +616,13 @@ export const WidgetStudio: React.FC<WidgetStudioProps> = ({ editWidgetId, cloneW
         content: "Welcome to the Widget Studio! Briefly describe the widget you want to build."
     }]);
 
-    const [prompt, setPrompt] = useState(sessionState?.prompt || "");
+    // A link from another app (src/studioLink.ts) puts its request in the box. It is
+    // never sent for the person: they read it, change it if they like, and press send.
+    const [prompt, setPrompt] = useState(seed ? seedPrompt(seed) : sessionState?.prompt || "");
     const composerRef = useRef<HTMLTextAreaElement>(null);
     // Set when text is placed in the composer on the user's behalf, so the caret
     // follows it there without hijacking the cursor during ordinary typing.
-    const focusComposerRef = useRef(false);
+    const focusComposerRef = useRef(!!seed);
     const [isGenerating, setIsGenerating] = useState(false);
     // Seconds spent on the request in flight. A big widget takes minutes, and a
     // spinner with no clock on it is indistinguishable from a hang.
@@ -804,6 +809,27 @@ export const WidgetStudio: React.FC<WidgetStudioProps> = ({ editWidgetId, cloneW
     // see, not what `code` was when the agent request went out.
     const codeRef = useRef(code);
     useEffect(() => { codeRef.current = code; }, [code]);
+
+    // The notice that goes with a link's request. Work already open stays open (the
+    // notice says so), since replacing it unasked would lose it. Layout remounts the
+    // studio for a link, so this is read once. The way back is shown only once the
+    // server says its host is on the admin's list.
+    const [seedNotice, setSeedNotice] = useState<{ link: StudioLink; backAllowed: boolean; hadWork: boolean } | null>(() => (
+        seed ? { link: seed, backAllowed: false, hadWork: !!editingId || (code.trim() !== '' && code !== DEFAULT_WIDGET_CODE) } : null
+    ));
+    // The link a new widget's first save credits, for the Activity tab. Not when
+    // the studio already held work: that widget didn't start from the link. Reset
+    // credits it again while its request is in play; importing a file, or the
+    // first save itself, ends it.
+    const seedOriginRef = useRef<StudioLink | null>(seedNotice && !seedNotice.hadWork ? seedNotice.link : null);
+    useEffect(() => {
+        if (!seed?.back) return;
+        let live = true;
+        void isStudioBackLinkAllowed(seed.back).then(allowed => {
+            if (live && allowed) setSeedNotice(prev => (prev && prev.link === seed ? { ...prev, backAllowed: true } : prev));
+        });
+        return () => { live = false; };
+    }, [seed]);
 
     // Pattern checks only — a few regexes over the file, cheap enough to run on
     // every change rather than waiting for the compile.
@@ -996,6 +1022,7 @@ export const WidgetStudio: React.FC<WidgetStudioProps> = ({ editWidgetId, cloneW
             }
 
             setEditingId(isClone ? null : targetId);
+            seedOriginRef.current = null;
             if (isClone) setStanding(null);
             setWidgetName(isClone ? `Clone of ${w.name}` : w.name);
             setWidgetDescription(w.description || '');
@@ -1889,7 +1916,10 @@ export const WidgetStudio: React.FC<WidgetStudioProps> = ({ editWidgetId, cloneW
                     default_w: defaultW,
                     default_h: defaultH,
                     configurationMode: configMode,
-                    configSchema: JSON.stringify(dataSourceType !== 'none' ? withDataSourceField(configSchema) : configSchema)
+                    configSchema: JSON.stringify(dataSourceType !== 'none' ? withDataSourceField(configSchema) : configSchema),
+                    ...(!isEditing && seedOriginRef.current
+                        ? { from_link: { app: seedOriginRef.current.source, asset: seedOriginRef.current.asset } }
+                        : {}),
                 })
             });
             
@@ -1905,6 +1935,7 @@ export const WidgetStudio: React.FC<WidgetStudioProps> = ({ editWidgetId, cloneW
                 const savedId: string | null = editingId || responseData?.id || null;
                 // If it was a new widget, update editingId so subsequent saves are updates
                 if (!isEditing && savedId) setEditingId(savedId);
+                if (!isEditing) seedOriginRef.current = null;
                 await loadCustomWidgets();
                 if (savedId) await refreshStanding(savedId);
                 // Saving no longer closes the studio, so this can't be an alert:
@@ -1967,6 +1998,9 @@ export const WidgetStudio: React.FC<WidgetStudioProps> = ({ editWidgetId, cloneW
             await loadCustomWidgets();
             // Opening it again leaves a checkpoint of the discarded code in History.
             await openWidget(editingId, false);
+            // The id doesn't change, so the effect that refreshes the bar on a new
+            // id doesn't run; without this it kept offering Publish and Discard.
+            await refreshStanding(editingId);
             setSaveNotice({ tone: 'ok', text: 'Draft discarded. The editor holds the published version again.' });
         } catch (err) {
             setSaveNotice({ tone: 'error', text: `Could not discard the draft: ${errorText(err)}` });
@@ -2136,7 +2170,10 @@ export const WidgetStudio: React.FC<WidgetStudioProps> = ({ editWidgetId, cloneW
         kindSettledRef.current = false;
         setConfigMode('none');
         setConfigSchema([]);
-        setPrompt("");
+        // A request another app's link put in the box is what Reset was for: keep it.
+        setPrompt(seedNotice ? seedPrompt(seedNotice.link) : "");
+        if (seedNotice?.hadWork) setSeedNotice({ ...seedNotice, hadWork: false });
+        seedOriginRef.current = seedNotice ? seedNotice.link : null;
         setCode(DEFAULT_WIDGET_CODE);
         setMessages([{
             role: 'assistant',
@@ -2202,6 +2239,7 @@ export const WidgetStudio: React.FC<WidgetStudioProps> = ({ editWidgetId, cloneW
             }
             // An import always creates a NEW widget; clear editingId so Save draft inserts.
             setEditingId(null);
+            seedOriginRef.current = null;
             setStanding(null);
             // The imported file's settings were somebody's decision; keep them.
             BASIC_SETTING_KEYS.forEach(markSettingTouched);
@@ -2532,6 +2570,25 @@ export const WidgetStudio: React.FC<WidgetStudioProps> = ({ editWidgetId, cloneW
 
                 {/* Input Area */}
                 <div className="p-4 border-t border-slate-700 bg-slate-800/50">
+                    {seedNotice && (
+                        <div className="mb-2 flex items-start gap-1.5 rounded-md border border-indigo-900/60 bg-indigo-950/40 px-2 py-1.5 text-[11px] text-indigo-200">
+                            <span className="flex-1 break-words">
+                                Started from {seedNotice.link.sourceName}: a request about <span className="font-mono">{seedNotice.link.asset}</span> is in the message box. Read it and press send when it says what you want.
+                                {seedNotice.hadWork && ' The widget you already had open is still here; to start a new one instead, Reset first, then send.'}
+                                {seedNotice.backAllowed && seedNotice.link.back && (
+                                    <>
+                                        {' '}
+                                        <a href={seedNotice.link.back} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline hover:text-white">
+                                            View in {seedNotice.link.sourceName} <ExternalLink size={11} />
+                                        </a>
+                                    </>
+                                )}
+                            </span>
+                            <button type="button" onClick={() => setSeedNotice(null)} title="Dismiss" className="p-0.5 hover:text-white">
+                                <X size={12} />
+                            </button>
+                        </div>
+                    )}
                     {/* Data source context pill */}
                     {dataSourceType !== 'none' && dataSource && (
                         <div className="mb-2 flex items-center gap-2 px-3 py-1.5 bg-slate-700/60 border border-slate-600 rounded-md text-xs text-slate-300">

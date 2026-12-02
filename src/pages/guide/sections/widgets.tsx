@@ -129,7 +129,7 @@ const Body = () => (
     <Table
       head={['Button', 'Name on hover', 'What it does']}
       rows={[
-        [<UI>v1</UI>, 'Widget Version', <>Picks which published version of the widget this card shows. A blue dot and "Update available" mean a newer version has been published. Hidden on locked views and views you can only use.</>],
+        [<UI>v1</UI>, 'Widget Version', <>Picks which version of the widget this card shows. <UI>Latest</UI>, the starting choice, follows each new publish; picking a number pins the card to that version until you pick <UI>Latest</UI> again. A blue dot and &ldquo;Update available&rdquo; mean the card is pinned and a newer version has been published. In a view&apos;s draft, a card on <UI>Latest</UI> shows your unpublished changes to the widget and reads <UI>Latest (your draft)</UI>; a pinned card keeps its version. Hidden on locked views and views you can only use.</>],
         ['Arrow out of a box', 'Open in New Tab', 'Opens the widget\u2019s own web address in a new browser tab. Only on widgets that have one.'],
         ['Chain link', 'Copy direct link to this widget', <>Copies a link that opens this view with the widget full screen. Turns into <UI>Link copied!</UI> for a moment. Not shown on a view that opens on its own.</>],
         ['Question mark', 'Help', <>Opens the widget's own help in a window titled "<em>Widget</em> - Help". Only on widgets that have help.</>],

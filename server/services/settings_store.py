@@ -277,6 +277,27 @@ SETTING_SPECS: Dict[str, Spec] = {
         help="One per line: an app, e.g. my-app-1234567890.aws.databricksapps.com (pasting its URL works too), or every app in a workspace, e.g. *-1234567890.aws.databricksapps.com. Widgets may embed these in an iframe; fetching from one needs that app listed by name. Saving a widget that names any other Databricks App is refused.",
         group="tools",
     ),
+    # Off by default: a link from another app opening Widget Studio is a new way in,
+    # and a deployment turns it on once it knows which app will send them
+    # (services/studio_links.py, src/studioLink.ts).
+    "studio_links_enabled": Spec(
+        env="STUDIO_LINKS_ENABLED",
+        default="false",
+        kind="bool",
+        label="Open Widget Studio from other apps' links",
+        help="On, a data catalog app's Create widget in Command Center button opens Widget Studio with a request about that table, view or metric view already in the message box. Nothing is sent until the person reads it and presses send, and the studio reads the data as them.",
+        group="tools",
+    ),
+    "studio_link_back_hosts": Spec(
+        env="STUDIO_LINK_BACK_HOSTS",
+        # Empty: a link may name any page as its way back, so the studio offers one
+        # only to apps an admin has listed, never to wherever a link points.
+        default="",
+        kind="hosts",
+        label="Apps whose links may offer a way back",
+        help="One per line, as for the list above. When a link from one of these apps opens Widget Studio, the studio shows a View in link back to the page it came from. Links from anywhere else still open the studio, without the back link. List only the catalog app for this deployment's own environment.",
+        group="tools",
+    ),
     "mcp_servers": Spec(
         env="AGENT_STUDIO_MCP_SERVERS",
         # SQL plus Genie One (agent_runtime.GENIE_ONE_PATH; a test keeps the two in

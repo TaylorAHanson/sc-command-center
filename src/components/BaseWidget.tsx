@@ -17,7 +17,12 @@ interface BaseWidgetProps {
   version?: number;
   latestVersion?: number;
   availableVersions?: number[];
-  onChangeVersion?: (version: number) => void;
+  /** A version number pins the card to it; null follows the latest published version. */
+  onChangeVersion?: (version: number | null) => void;
+  /** The version the card is pinned to (`props._version`), or null when it follows the latest. */
+  pinnedVersion?: number | null;
+  /** The card shows the caller's unpublished draft of the widget (a view's draft mode). */
+  isDraft?: boolean;
   helpText?: string;
 
   customActions?: React.ReactNode;
@@ -46,6 +51,8 @@ export const BaseWidget = React.forwardRef<HTMLDivElement, BaseWidgetProps>(({
   latestVersion,
   availableVersions,
   onChangeVersion,
+  pinnedVersion,
+  isDraft,
   helpText,
   customActions,
   look = DEFAULT_LOOK,
@@ -83,30 +90,45 @@ export const BaseWidget = React.forwardRef<HTMLDivElement, BaseWidgetProps>(({
           {!look.bare && <span className="truncate">{title}</span>}
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          {onChangeVersion && availableVersions && availableVersions.length > 0 && version !== undefined && (
-            <div className="relative mr-1 flex items-center bg-gray-100 rounded px-1" title={latestVersion && latestVersion > version ? `Update available: v${latestVersion}` : "Widget Version"}>
-              <select
-                value={version}
-                onChange={(e) => {
-                  e.stopPropagation();
-                  onChangeVersion(Number(e.target.value));
-                }}
-                onClick={(e) => e.stopPropagation()}
-                onMouseDown={(e) => e.stopPropagation()}
-                className="text-[10px] font-medium bg-transparent border-none text-gray-500 py-0.5 pl-1 pr-4 focus:ring-0 cursor-pointer"
-              >
-                {availableVersions.map((v: number) => (
-                  <option key={v} value={v}>v{v}</option>
-                ))}
-              </select>
-              {latestVersion && latestVersion > version && (
-                <span className="absolute top-1 right-1 flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-blue opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-brand-blue"></span>
-                </span>
-              )}
-            </div>
-          )}
+          {onChangeVersion && availableVersions && availableVersions.length > 0 && version !== undefined && (() => {
+            // Latest follows each new publish; a number pins the card. They used to
+            // read the same ("v4"), and picking the newest pinned the card there,
+            // so a card could never go back to following new versions.
+            const pinned = pinnedVersion ? Number(pinnedVersion) : null;
+            const newest = latestVersion || Math.max(...availableVersions);
+            const versions = pinned && !availableVersions.includes(pinned) ? [...availableVersions, pinned] : availableVersions;
+            const behind = pinned !== null && newest > pinned;
+            const title = pinned !== null
+              ? `Pinned to v${pinned}.${behind ? ` Update available: v${newest}.` : ''} Pick Latest to follow new versions.`
+              : isDraft
+                ? `Latest: showing your unpublished draft here; others see v${newest}. Pick a version to pin this card to it.`
+                : 'Follows the latest published version. Pick a version to pin this card to it.';
+            return (
+              <div className="relative mr-1 flex items-center bg-gray-100 rounded px-1" title={title}>
+                <select
+                  value={pinned !== null ? String(pinned) : 'latest'}
+                  onChange={(e) => {
+                    e.stopPropagation();
+                    onChangeVersion(e.target.value === 'latest' ? null : Number(e.target.value));
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  className="text-[10px] font-medium bg-transparent border-none text-gray-500 py-0.5 pl-1 pr-4 focus:ring-0 cursor-pointer"
+                >
+                  <option value="latest">{isDraft && pinned === null ? 'Latest (your draft)' : `Latest (v${newest})`}</option>
+                  {versions.map((v: number) => (
+                    <option key={v} value={v}>v{v}</option>
+                  ))}
+                </select>
+                {behind && (
+                  <span className="absolute top-1 right-1 flex h-1.5 w-1.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-blue opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-brand-blue"></span>
+                  </span>
+                )}
+              </div>
+            );
+          })()}
           {customActions && (
             <div className="flex items-center gap-1 mr-1 border-r border-gray-200 pr-1">
               {customActions}

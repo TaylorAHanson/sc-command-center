@@ -81,14 +81,19 @@ export const draftKey = (id: string) => `${id}@draft`;
 /**
  * The definition to render for a placed widget.
  *
- * In draft mode a widget the caller manages renders its draft. Otherwise the
- * pinned version if there is one, then the widget's plain id — its latest
- * published version, or for a widget never published, the draft only its
- * managers are sent.
+ * A card pinned to a version renders that version, in draft mode too. Otherwise,
+ * in draft mode, a widget the caller manages renders its draft; then the
+ * widget's plain id — its latest published version, or for a widget never
+ * published, the draft only its managers are sent.
+ *
+ * The pin comes first because a view's draft previews what publishing it would
+ * show, and a pinned card goes on showing its pin when the widget's draft is
+ * published. Letting the draft win hid the pin and made the card's version
+ * picker look broken: choosing a version saved it and changed nothing.
  */
 export const resolveWidget = (type: string, version?: number | string | null, draft = false): WidgetDefinition | undefined =>
-  (draft ? widgetRegistry[draftKey(type)] : undefined)
-  || (version ? widgetRegistry[`${type}@${version}`] : undefined)
+  (version ? widgetRegistry[`${type}@${version}`] : undefined)
+  || (draft ? widgetRegistry[draftKey(type)] : undefined)
   || widgetRegistry[type];
 
 export const widgetRegistry: Record<string, WidgetDefinition> = {};
